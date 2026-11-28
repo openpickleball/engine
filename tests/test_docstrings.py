@@ -61,7 +61,10 @@ def test_module_docstring_keeps_the_status_label() -> None:
     assert "Status: reference implementation." in text
     assert "The outputs are not OPEN ratings." in text
     assert "Ratings are provisional" in text
-    assert "Do not use this engine to rate real players." in text
+    assert "An app may show the outputs to players only as provisional ratings" in text
+    assert "openpickleball/evaluation" in text
+    assert "forthcoming" not in text
+    assert "Do not use this engine to rate real players" not in text
 
 
 @pytest.mark.parametrize("path", SOURCE_MODULES, ids=[path.name for path in SOURCE_MODULES])

@@ -8,6 +8,8 @@ The engine is the reference implementation of the OPEN rating method. Its output
 
 ### Changed
 
+- The status notes in the README, `docs/behavior.md`, `docs/model.md`, and the module docstrings link the [published evaluation](https://github.com/openpickleball/evaluation) in place of "a forthcoming report" (issue #172).
+- "Do not use it to rate real players" is replaced, in the README, `docs/behavior.md`, and the module docstrings, by the rule from [openpickleball/.github#14](https://github.com/openpickleball/.github/issues/14): an app may show engine output to players only as a provisional rating, never called an OPEN rating, with reliability shown beside it, and rebuilt by full replay when parameters are retuned. "Its outputs are not OPEN ratings" and "no OPEN rating is live" stay. No engine code or default changes (issue #174).
 - The README quick start and `examples/basic_match.py` load the published parameter set with `Config.published("v1")`, not the `Config()` placeholders. A sentence under the quick start says that `RatingEngine()` with no config uses those placeholders, which carry no declared gap meaning. The example's win probability line no longer says "before calibration data", since `v1` sets a win calibration, and its last line prints `params_version`. The quick start's pointer to authoritative ratings now reads `replay(ledger, cfg=Config.published("v1"), as_of=...)`, so a replay uses the same config as the live engine. No engine code or default changes (issue #173).
 
 ## [1.0.0] - 2026-11-23

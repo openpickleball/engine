@@ -3,10 +3,10 @@ OPEN rating engine: provenance-aware, performance-based Elo for pickleball.
 
 Status: reference implementation. The outputs are not OPEN ratings. The
 engine was evaluated on one club's closed pool (1,601 doubles matches, 189
-players), described in a forthcoming report. Ratings are provisional: pools
-that share no players are not comparable, and parameters are retuned on a
-published schedule (docs/parameters.md). Do not use this engine to rate real
-players.
+players), in https://github.com/openpickleball/evaluation. Ratings are
+provisional: pools that share no players are not comparable, and parameters are
+retuned on a published schedule (docs/parameters.md). An app may show the
+outputs to players only as provisional ratings ("Status" in docs/behavior.md).
 
 This is a transparent, configurable rating engine. It is not a reproduction of
 any proprietary rating algorithm. It supports ratings seeded from a verified
