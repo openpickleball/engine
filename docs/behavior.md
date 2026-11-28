@@ -2,9 +2,9 @@
 
 ## Status
 
-Status: reference implementation. The outputs are not OPEN ratings, and no OPEN rating is live. Do not use this engine to rate real players.
+Status: reference implementation. The outputs are not OPEN ratings, and no OPEN rating is live. An app may show them to players only as provisional ratings: never called OPEN ratings, with reliability shown beside each one, and rebuilt by full replay when parameters are retuned ([safeguards](https://github.com/openpickleball/.github/issues/14)).
 
-The engine was evaluated on one club's closed pool: 1,601 doubles matches among 189 players. A forthcoming report describes the evaluation. Under the rule for changing defaults, fixed before that evaluation ran, parameter set `v1` did not pass the gain bar. So the `Config()` defaults remain placeholders, and `v1` is a named set that a caller loads explicitly with `Config.published("v1")` ([parameters.md](parameters.md#why-config-is-not-v1)).
+The engine was evaluated on one club's closed pool: 1,601 doubles matches among 189 players. The [published evaluation](https://github.com/openpickleball/evaluation) describes it, limitations first. Under the rule for changing defaults, fixed before that evaluation ran, parameter set `v1` did not pass the gain bar. So the `Config()` defaults remain placeholders, and `v1` is a named set that a caller loads explicitly with `Config.published("v1")` ([parameters.md](parameters.md#why-config-is-not-v1)).
 
 Ratings are provisional. They come from one club's closed pool. Ratings from pools that share no players are not comparable ([What a rating means](model.md#what-a-rating-means)). Parameters are retuned on a published schedule ([parameters.md](parameters.md#schedule), issue #48).
 

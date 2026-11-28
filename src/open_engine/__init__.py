@@ -1,8 +1,8 @@
 """OPEN (Open Pickleball Evaluation Network) rating engine.
 
 Reference implementation: outputs are not OPEN ratings, and ratings are
-provisional (see "Status" in docs/behavior.md). Do not use it to rate real
-players.
+provisional (see "Status" in docs/behavior.md). An app may show them to
+players only as provisional ratings, with the safeguards that "Status" lists.
 """
 
 from ._errors import (
