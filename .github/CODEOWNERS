@@ -1,0 +1,9 @@
+# Code owners for openpickleball/engine.
+#
+# GitHub requests a review from the owners of every path a pull request
+# changes. Workflows hold the secrets CI uses, and CLAUDE.md sets the rules
+# the automated Claude review follows (openpickleball/.github#55), so
+# maintainers review changes to both.
+
+/.github/ @openpickleball/maintainers
+/CLAUDE.md @openpickleball/maintainers
