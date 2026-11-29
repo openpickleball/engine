@@ -1469,7 +1469,8 @@ class RatingEngine:
         Returns:
             A PlayerSummary. For a known player with no state in the format, it
             reports the starting state that format's first match would use if
-            played now, without storing it.
+            played now, without storing it. Its reliability stays below a
+            nonzero established threshold until the state has the verified minimum.
 
         Raises:
             ReferenceDateError: as_of is None and the engine was never replayed,
