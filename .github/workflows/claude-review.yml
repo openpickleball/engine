@@ -49,6 +49,8 @@ jobs:
           anthropic_service_account_id: svac_01QGP8t7EthbihvxGrxVDydo
           anthropic_workspace_id: wrkspc_0137VE7Xu3aM1tKWDu7is7Vw
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          # Temporary: show the API error while WIF is set up. Removed before merge.
+          show_full_output: "true"
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
