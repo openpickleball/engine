@@ -45,6 +45,7 @@ This is a label only. No rating, RD, K, `MatchResult`, prediction, `evaluate`, `
 - `tests/test_verified_reliability_cap.py` (new): the criteria above.
 - `tests/test_verified_established.py`: `test_self_reported_only_never_established` and `test_established_after_verified_matches` assert `reliability >= 60.0` for players below the minimum. That is the behavior this issue removes. Change those asserts to `reliability < 60.0` (59.9), keep the `established` asserts, and keep the `>= 60.0` assert for the player with 3 verified matches.
 - Any other existing test that asserts reliability at or above the threshold for a state below the minimum, found by running the suite after the change. Each such edit is listed in the PR body with the reason.
+- `tests/test_established.py`: `test_threshold_changes_no_ratings_or_evaluation` asserted that a threshold of 0.0 and one of 100.0 give the same shown reliability for players with no verified matches. Under this rule the shown value follows the threshold below the minimum (5.1 becomes 0.0 at threshold 0.0, a value at the threshold for a state below the minimum). It now compares the earned `reliability()` value instead, and keeps the rating, RD, matches, and `evaluate` asserts.
 - `docs/behavior.md`: "Established", "Network connectivity" (the cap paragraph names both caps), "Player summaries", and "`PlayerSummary` fields".
 - `docs/model.md`: "Reliability" ("three labels" becomes four, with the new rule).
 - `README.md`: the "Player summaries" bullet and the `reliability` public API line.

@@ -111,7 +111,7 @@ def test_minimum_round_trips_through_to_dict_and_json() -> None:
 def test_self_reported_only_never_established(count: int) -> None:
     matches = self_reported_wins(count)
     summary = recorded(matches).player_summary("p", D, as_of=matches[-1].played_on)
-    assert summary.reliability >= 60.0
+    assert summary.reliability == 59.9
     assert summary.established is False
 
 
@@ -119,7 +119,7 @@ def test_established_after_verified_matches() -> None:
     sr = self_reported_wins(30)
     extra = verified_wins(3, sr[-1].played_on)
     two = recorded(sr + extra[:2]).player_summary("p", D, as_of=extra[1].played_on)
-    assert two.reliability >= 60.0
+    assert two.reliability == 59.9
     assert two.established is False
     three = recorded(sr + extra).player_summary("p", D, as_of=extra[2].played_on)
     assert three.reliability >= 60.0
