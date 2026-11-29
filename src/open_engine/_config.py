@@ -343,9 +343,11 @@ class Config:
     # reliability, as displayed, is at least the threshold (0-100) and the
     # state has at least established_min_verified_matches counted
     # tournament, league, or recreational verified matches. Self-reported
-    # matches never count toward the minimum. A label only: it changes no
-    # rating, prediction, or evaluation. A minimum of 0 leaves the
-    # reliability rule alone.
+    # matches never count toward the minimum. Below the minimum,
+    # PlayerSummary.reliability is also at most the largest 1-place value
+    # below the threshold (issue #164). A label only: it changes no rating,
+    # prediction, or evaluation. A minimum of 0 leaves the reliability rule
+    # alone and turns that cap off.
     established_reliability_threshold: float = 60.0
     established_min_verified_matches: int = 3
 

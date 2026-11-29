@@ -39,15 +39,16 @@ This is a label only. No rating, RD, K, `MatchResult`, prediction, `evaluate`, `
 
 ## Files that change
 
-- `src/open_engine/_math.py`: a private helper `_below_display(limit: float) -> float` (or similar name) that returns the largest 1-place value strictly below `limit`, never below 0.0. The connectivity cap keeps its own "at most the cap" rounding, which is a different rule (at most, not strictly below).
+- `src/open_engine/_math.py`: a private helper `_shown_below(limit: float) -> float` that returns the largest 1-place value strictly below `limit`, never below 0.0. The connectivity cap keeps its own "at most the cap" rounding, which is a different rule (at most, not strictly below).
 - `src/open_engine/_engine.py`: `player_summary` applies the cap; its docstring states the rule.
 - `src/open_engine/_model.py`: the `PlayerSummary` docstring and the `reliability` field comment.
 - `tests/test_verified_reliability_cap.py` (new): the criteria above.
 - `tests/test_verified_established.py`: `test_self_reported_only_never_established` and `test_established_after_verified_matches` assert `reliability >= 60.0` for players below the minimum. That is the behavior this issue removes. Change those asserts to `reliability < 60.0` (59.9), keep the `established` asserts, and keep the `>= 60.0` assert for the player with 3 verified matches.
 - Any other existing test that asserts reliability at or above the threshold for a state below the minimum, found by running the suite after the change. Each such edit is listed in the PR body with the reason.
-- `tests/test_established.py`: `test_threshold_changes_no_ratings_or_evaluation` asserted that a threshold of 0.0 and one of 100.0 give the same shown reliability for players with no verified matches. Under this rule the shown value follows the threshold below the minimum (5.1 becomes 0.0 at threshold 0.0, a value at the threshold for a state below the minimum). It now compares the earned `reliability()` value instead, and keeps the rating, RD, matches, and `evaluate` asserts.
-- `docs/behavior.md`: "Established", "Network connectivity" (the cap paragraph names both caps), "Player summaries", and "`PlayerSummary` fields".
-- `docs/model.md`: "Reliability" ("three labels" becomes four, with the new rule).
+- `src/open_engine/_config.py`: the comment on `established_reliability_threshold` and `established_min_verified_matches` names the cap and says a minimum of 0 turns it off.
+- `tests/test_established.py`: `test_threshold_changes_no_ratings_or_evaluation` asserted that a threshold of 0.0 and one of 100.0 give the same shown reliability for players with no verified matches. Under this rule the shown value follows the threshold below the minimum (5.1 becomes 0.0 at threshold 0.0, a value at the threshold for a state below the minimum). It now compares the earned `reliability()` value, and the shown `player_summary` reliability for every player with the verified minimum (p, with 11 league matches), and keeps the rating, RD, matches, and `evaluate` asserts.
+- `docs/behavior.md`: "Imported ratings and reliability display", "Reference dates", "Established", "Network connectivity" (the cap paragraph names both caps, and the limits name the verified match cap), "Player summaries", and "`PlayerSummary` fields".
+- `docs/model.md`: "Reliability" ("three labels" becomes four, with the new rule), and the parameter table rows for the two established fields.
 - `README.md`: the "Player summaries" bullet and the `reliability` public API line.
 - `CHANGELOG.md`: an entry under `## [Unreleased]`, `### Changed`.
 

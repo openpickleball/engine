@@ -413,8 +413,8 @@ Every `Config` field the math reads, with its default. Status says what the defa
 | `replay_interval_days` | 7 | The published replay schedule, and the window in scheduled evaluation. | Declared |
 | `diversity_window_days` | 365 | Window for reliability variety and connectivity. | Label |
 | `diversity_target` | 12 | Partners plus opponents for full variety. | Label |
-| `established_reliability_threshold` | 60.0 | Reliability needed for `established`. | Label |
-| `established_min_verified_matches` | 3 | Verified matches needed for `established`. | Label |
+| `established_reliability_threshold` | 60.0 | Reliability needed for `established`; below the verified minimum, the shown reliability stays under it. | Label |
+| `established_min_verified_matches` | 3 | Verified matches needed for `established` and to lift the shown reliability cap; 0 turns the cap off. | Label |
 | `import_reliability_carry_matches` | 10 | Matches after which imported reliability is no longer shown. | Label |
 | `import_reliability_max_age_days` | 365 | Age after which imported reliability is no longer shown. | Label |
 | `connectivity_reliability_cap` | None (off) | Reliability cap for a player who is not connected. | Label |
