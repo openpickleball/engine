@@ -16,6 +16,7 @@ from open_engine import (
     RatingEngine,
     RatingFormat,
     evaluate,
+    reliability,
     replay,
 )
 
@@ -157,15 +158,23 @@ def test_threshold_changes_no_ratings_or_evaluation() -> None:
     eng_low = replay(matches, cfg=low, as_of=as_of)
     eng_high = replay(matches, cfg=high, as_of=as_of)
     ids = sorted({pid for m in matches for pid in (*m.team_a, *m.team_b)})
+    checked: list[str] = []
     for pid in ids:
         a = eng_low.player_summary(pid, DOUBLES)
         b = eng_high.player_summary(pid, DOUBLES)
-        assert (a.rating, a.rd, a.reliability, a.matches_played) == (
-            b.rating,
-            b.rd,
-            b.reliability,
-            b.matches_played,
-        )
+        assert (a.rating, a.rd, a.matches_played) == (b.rating, b.rd, b.matches_played)
+        # The shown reliability follows the threshold below the verified
+        # minimum (issue #164); the earned value does not.
+        earned_low = reliability(eng_low.players[pid].ratings[DOUBLES], low, as_of)
+        earned_high = reliability(eng_high.players[pid].ratings[DOUBLES], high, as_of)
+        assert earned_low == earned_high
+        if eng_low.players[pid].ratings[DOUBLES].verified_matches_played >= (
+            low.established_min_verified_matches
+        ):
+            assert a.reliability == b.reliability
+            checked.append(pid)
+    # p plays all 11 league matches, so at least p has the verified minimum.
+    assert "p" in checked
     report_low = evaluate(matches, cfg=low, burn_in_matches=0)
     report_high = evaluate(matches, cfg=high, burn_in_matches=0)
     assert report_low == report_high

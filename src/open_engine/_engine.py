@@ -36,6 +36,7 @@ from ._math import (
     _latest,
     _reliability,
     _seen,
+    _shown_below,
     clone_player,
     expected_point_share,
     inflated_rd,
@@ -1468,7 +1469,8 @@ class RatingEngine:
         Returns:
             A PlayerSummary. For a known player with no state in the format, it
             reports the starting state that format's first match would use if
-            played now, without storing it.
+            played now, without storing it. Its reliability stays below a
+            nonzero established threshold until the state has the verified minimum.
 
         Raises:
             ReferenceDateError: as_of is None and the engine was never replayed,
@@ -1507,12 +1509,18 @@ class RatingEngine:
             earned = min(earned, shown)
 
         imported = _imported_reliability(state, cfg, reference, earned)
+        shown = earned
+        if state.verified_matches_played < cfg.established_min_verified_matches:
+            # Below the verified minimum, reliability stays below the
+            # established threshold (issue #164). imported and established
+            # use the value before this cap.
+            shown = min(shown, _shown_below(cfg.established_reliability_threshold))
 
         return PlayerSummary(
             player_id=player.id,
             rating_format=rating_format,
             rating=round(state.rating, _SUMMARY_RATING_PLACES),
-            reliability=earned,
+            reliability=shown,
             imported_reliability=imported,
             established=(
                 earned >= cfg.established_reliability_threshold

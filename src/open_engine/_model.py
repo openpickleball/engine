@@ -508,15 +508,20 @@ class PlayerSummary:
     """
     A player's published rating in one format, with reliability and provenance.
 
-    reliability is always OPEN-earned. imported_reliability is the imported
-    external reliability, rounded to 1 place, while it is carried, otherwise
-    None. It is shown separately and never replaces or converts into
-    reliability. established and connectivity are labels and change no
-    rating. live_updates_since_recalculation counts the live updates since
-    the last replay that are in the state's rating. It is 0 right after a
-    replay. config_version, params_version, and parameter_fingerprint name
-    the engine's config: its package version, its published parameter set
-    label (None when it is not one), and its parameter_fingerprint().
+    reliability is always OPEN-earned. While the state has fewer than
+    Config.established_min_verified_matches verified matches, reliability is
+    at most the largest 1-place value below
+    Config.established_reliability_threshold (59.9 by default; 0.0 for a
+    threshold of 0.0). imported_reliability is the imported external
+    reliability, rounded to 1 place, while it is carried, otherwise None. It
+    is compared with reliability before that cap, is shown separately, and
+    never replaces or converts into reliability. established and
+    connectivity are labels and change no rating.
+    live_updates_since_recalculation counts the live updates since the last
+    replay that are in the state's rating. It is 0 right after a replay.
+    config_version, params_version, and parameter_fingerprint name the
+    engine's config: its package version, its published parameter set label
+    (None when it is not one), and its parameter_fingerprint().
 
     See docs/behavior.md, "Player summaries", "Established", and "Network connectivity".
     """
@@ -524,7 +529,7 @@ class PlayerSummary:
     player_id: str
     rating_format: RatingFormat
     rating: float  # rounded to 3 places
-    reliability: float  # OPEN-earned reliability, 0-100
+    reliability: float  # OPEN-earned reliability, 0-100, capped until verified
     imported_reliability: float | None  # carried imported reliability, 0-100
     established: bool  # reliability over the threshold and enough verified matches
     rd: float  # inflated to the reference date, rounded to 4 places

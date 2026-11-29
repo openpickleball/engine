@@ -62,10 +62,12 @@ _SUMMARY_RATING_PLACES = 3
 # PlayerSummary.rd.
 _SUMMARY_RD_PLACES = 4
 # Reliability on the 0 to 100 scale: reliability(), the connectivity cap
-# as displayed, and PlayerSummary.imported_reliability.
+# and the verified-match cap as displayed, and
+# PlayerSummary.imported_reliability.
 _RELIABILITY_PLACES = 1
 # One unit in the last displayed reliability place, used to show the
-# connectivity cap rounded down.
+# connectivity cap rounded down and the verified-match cap below the
+# established threshold.
 _RELIABILITY_STEP = 0.1
 
 
@@ -269,6 +271,21 @@ def _reliability(state: RatingState, cfg: Config, as_of: date) -> float:
     variety = min(1.0, variety_count / cfg.diversity_target)
     score = 100.0 * certainty * (_RELIABILITY_BASE_WEIGHT + _RELIABILITY_VARIETY_WEIGHT * variety)
     return round(max(0.0, min(100.0, score)), _RELIABILITY_PLACES)
+
+
+def _shown_below(limit: float) -> float:
+    """
+    The largest 1-place reliability strictly below limit, and never below 0.0.
+
+    player_summary shows reliability at most this value, below
+    Config.established_reliability_threshold, until a state has
+    established_min_verified_matches verified matches (issue #164). For a
+    limit of 0.0 no value is below it, so it gives 0.0.
+    """
+    shown = round(float(limit), _RELIABILITY_PLACES)
+    if shown >= limit:
+        shown = round(shown - _RELIABILITY_STEP, _RELIABILITY_PLACES)
+    return max(0.0, shown)
 
 
 def _clone_state(state: RatingState) -> RatingState:

@@ -299,11 +299,12 @@ reliability = round(clamp(score, 0, 100), 1)
 
 A player with no variety keeps 60 percent of their certainty. Partners and opponents are counted separately, so a player who was both counts twice. Reliability is never a conversion of an external score.
 
-`player_summary` (`RatingEngine.player_summary`) adds three labels on top. None of them changes a rating, an RD, K, a prediction, or an evaluation:
+`player_summary` (`RatingEngine.player_summary`) adds four labels on top. None of them changes a rating, an RD, K, a prediction, or an evaluation:
 
 - With `cfg.connectivity_reliability_cap` set, a player who is not connected has reliability at most the cap, shown rounded down to 1 place. The [network connectivity note](behavior.md#network-connectivity) defines connected and its limits.
-- `established` is true when the displayed reliability is at least `cfg.established_reliability_threshold` and `verified_matches_played` is at least `cfg.established_min_verified_matches`.
-- `imported_reliability` (`_imported_reliability`) shows the imported value, rounded to 1 place, while it is carried. The rules for carrying it are in [`PlayerSummary` fields](behavior.md#playersummary-fields).
+- While `verified_matches_played` is below `cfg.established_min_verified_matches`, reliability is at most the largest 1-place value below `cfg.established_reliability_threshold` (`_shown_below`): 59.9 for the default 60, and 0.0 for a threshold of 0. When the connectivity cap also applies, the lower one wins. A minimum of 0 turns it off (issue #164).
+- `established` is true when the reliability before the verified match cap is at least `cfg.established_reliability_threshold` and `verified_matches_played` is at least `cfg.established_min_verified_matches`.
+- `imported_reliability` (`_imported_reliability`) shows the imported value, rounded to 1 place, while it is carried. It is compared with reliability before the verified match cap. The rules for carrying it are in [`PlayerSummary` fields](behavior.md#playersummary-fields).
 
 The summary also reports `rating` rounded to 3 places and `rd` (RD inflated to the reference date) rounded to 4. The notes on [reference dates](behavior.md#reference-dates) and on [`established`](behavior.md#established) explain which date a summary is measured at.
 
@@ -412,8 +413,8 @@ Every `Config` field the math reads, with its default. Status says what the defa
 | `replay_interval_days` | 7 | The published replay schedule, and the window in scheduled evaluation. | Declared |
 | `diversity_window_days` | 365 | Window for reliability variety and connectivity. | Label |
 | `diversity_target` | 12 | Partners plus opponents for full variety. | Label |
-| `established_reliability_threshold` | 60.0 | Reliability needed for `established`. | Label |
-| `established_min_verified_matches` | 3 | Verified matches needed for `established`. | Label |
+| `established_reliability_threshold` | 60.0 | Reliability needed for `established`; below the verified minimum, the shown reliability stays under it. | Label |
+| `established_min_verified_matches` | 3 | Verified matches needed for `established` and to lift the shown reliability cap; 0 turns the cap off. | Label |
 | `import_reliability_carry_matches` | 10 | Matches after which imported reliability is no longer shown. | Label |
 | `import_reliability_max_age_days` | 365 | Age after which imported reliability is no longer shown. | Label |
 | `connectivity_reliability_cap` | None (off) | Reliability cap for a player who is not connected. | Label |

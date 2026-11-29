@@ -18,6 +18,7 @@ from open_engine import (
     PlayerSummary,
     RatingEngine,
     RatingFormat,
+    _math,
     reliability,
     replay,
 )
@@ -183,22 +184,56 @@ def test_summary_after_a_new_match_is_measured_again() -> None:
     assert after.outside_players == 2
 
 
-# Criterion 4: the cap set to None leaves reliability and established as before.
+# Criterion 4: the connectivity cap set to None leaves reliability as the
+# verified-match rule gives it (issue #164), and established as before.
 
 
-def test_the_default_keeps_the_earned_reliability() -> None:
+def self_reported_rows() -> list[Match]:
+    """Weekly self-reported doubles for solo0 and solo1 against new wide players."""
+    rng = random.Random(5)
+    rows = []
+    for w in range(WEEKS):
+        for k, solo in enumerate(("solo0", "solo1")):
+            a, b, c = rng.sample(WIDE, 3)
+            rows.append(
+                Match(
+                    match_id=f"sr{w}-{k}",
+                    team_a=(solo, a),
+                    team_b=(b, c),
+                    games=(rng.choice(SCORES),),
+                    played_on=START + timedelta(weeks=w),
+                    rating_format=DOUBLES,
+                    match_type=MatchType.SELF_REPORTED,
+                    confirmed_by=frozenset({solo, b}),
+                )
+            )
+    return rows
+
+
+def test_the_default_applies_no_connectivity_cap() -> None:
     cfg = Config()
-    engine = replay(club_rows() + wide_rows(), cfg=cfg, as_of=END)
-    for pid in CLUB + WIDE:
+    rows = club_rows() + wide_rows() + self_reported_rows()
+    engine = replay(rows, cfg=cfg, as_of=END)
+    verified_cap = _math._shown_below(cfg.established_reliability_threshold)
+    below_minimum = []
+    for pid in CLUB + WIDE + ["solo0", "solo1"]:
         summary = engine.player_summary(pid, DOUBLES)
         state = engine.state(pid, DOUBLES)
         earned = reliability(state, cfg, END)
-        assert summary.reliability == earned
+        if state.verified_matches_played < cfg.established_min_verified_matches:
+            assert summary.reliability == min(earned, verified_cap)
+            below_minimum.append(pid)
+        else:
+            assert summary.reliability == earned
         assert summary.established is (
             earned >= cfg.established_reliability_threshold
             and state.verified_matches_played >= cfg.established_min_verified_matches
         )
     assert engine.player_summary("club00", DOUBLES).connectivity.connected is False
+    # The solo players have only self-reported matches, so the branch runs.
+    assert below_minimum == ["solo0", "solo1"]
+    solo = engine.state("solo0", DOUBLES)
+    assert engine.player_summary("solo0", DOUBLES).reliability < reliability(solo, cfg, END)
 
 
 def test_the_cap_changes_no_rating() -> None:
