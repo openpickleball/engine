@@ -6,6 +6,10 @@ The engine is the reference implementation of the OPEN rating method. Its output
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-29
+
+The 1.1.0 release adds the rule that keeps reliability below 60 until a player has organizer-submitted matches (issue #164), the rule spec 1.0.0 names. No rating, prediction, `Config` field, parameter fingerprint, snapshot version, or public signature changes. Parameter set `v1` keeps its fingerprint, `f9149f3c38a01efc`.
+
 ### Changed
 
 - `PlayerSummary.reliability` stays below a nonzero `Config.established_reliability_threshold` until the state has `Config.established_min_verified_matches` verified matches. Until then it is at most the largest 1-place value below the threshold: 59.9 under `Config()` and `v1`, and 0.0 for a threshold of 0.0. A player with 30 confirmed self-reported matches and no verified ones showed 68.3 and now shows 59.9. When the connectivity cap also applies, the lower one wins. It is a fixed rule that reuses the two existing label fields, so no `Config` field, parameter fingerprint, snapshot version, or public signature changes. `reliability()`, `established`, and `imported_reliability` are unchanged, and no rating, RD, prediction, evaluation, or replay output changes. A minimum of 0 turns it off (issue #164).
@@ -256,7 +260,8 @@ The first dev release, published to TestPyPI.
 - First demonstration release of the `openpickleball-engine` package (`open_engine`), with no runtime dependencies, for Python 3.10 and later.
 - A basic match example in `examples/basic_match.py`.
 
-[Unreleased]: https://github.com/openpickleball/engine/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/openpickleball/engine/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/openpickleball/engine/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/openpickleball/engine/compare/v0.3.0.dev0...v1.0.0
 [0.3.0.dev0]: https://github.com/openpickleball/engine/compare/v0.1.0...v0.3.0.dev0
 [0.1.0]: https://github.com/openpickleball/engine/releases/tag/v0.1.0

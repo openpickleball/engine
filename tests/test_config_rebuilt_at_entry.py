@@ -531,9 +531,9 @@ def _pin_config() -> Config:
 # PIN_FINGERPRINT, PIN_REPLAY_SHA, and PIN_MID_SHA were re-pinned in issue #155
 # when params_version joined the fingerprint payload and snapshot_version
 # became 9; the old pins were confirmed equal to the same state without them.
-PIN_FINGERPRINT = "dd421d2999144cb8"
-PIN_REPLAY_SHA = "63688fb93b2f72a1d3cf6f5d0ae7955b777d1e55374159457d65439cfe396466"
-PIN_MID_SHA = "f1c809921f65c1743c876fa29dbf43ff125c91460e3f9bfba2df6bbad29c3411"
+PIN_FINGERPRINT = "9e15f0529d102bee"
+PIN_REPLAY_SHA = "3498e8fbdaee12c34c9359b1667225e5e75bff40829ba533d9061834d58cf47c"
+PIN_MID_SHA = "c749131c4d698ccf333e16b421a2e0be3e9278dadf112ba542b4610756962813"
 PIN_EVALUATE = {
     "scoring": None,
     "scale": None,

@@ -45,7 +45,7 @@ The package is on PyPI. Install it with:
 pip install openpickleball-engine
 ```
 
-To reproduce a result, such as an evaluation, pin the exact version (`openpickleball-engine==1.0.0`). The package's outputs are not OPEN ratings.
+To reproduce a result, such as an evaluation, pin the exact version (`openpickleball-engine==1.1.0`). The package's outputs are not OPEN ratings.
 
 ## Setup and tests
 

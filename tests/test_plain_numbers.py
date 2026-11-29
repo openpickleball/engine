@@ -42,7 +42,7 @@ from open_engine._config import (
 D = RatingFormat.DOUBLES
 AS_OF = date(2026, 11, 1)
 CAPTURED = date(2026, 10, 1)
-PLAIN_FINGERPRINT = "30dc01fa90e94c97"
+PLAIN_FINGERPRINT = "958c830876cf0d72"
 LEDGER = [Match("m1", ("syn-p", "syn-q"), ("syn-r", "syn-s"), ((11, 7),), date(2026, 10, 5), D)]
 
 

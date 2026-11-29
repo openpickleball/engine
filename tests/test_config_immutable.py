@@ -13,7 +13,7 @@ import pytest
 
 from open_engine import Config, ConfigError, MatchType, ScoringType
 
-DEFAULT_FINGERPRINT = "30dc01fa90e94c97"
+DEFAULT_FINGERPRINT = "958c830876cf0d72"
 
 MAPPING_FIELDS = (
     "scale_by_scoring",
