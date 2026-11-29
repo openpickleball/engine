@@ -18,6 +18,7 @@ from open_engine import (
     PlayerSummary,
     RatingEngine,
     RatingFormat,
+    _math,
     reliability,
     replay,
 )
@@ -183,17 +184,22 @@ def test_summary_after_a_new_match_is_measured_again() -> None:
     assert after.outside_players == 2
 
 
-# Criterion 4: the cap set to None leaves reliability and established as before.
+# Criterion 4: the connectivity cap set to None leaves reliability as the
+# verified-match rule gives it (issue #164), and established as before.
 
 
-def test_the_default_keeps_the_earned_reliability() -> None:
+def test_the_default_applies_no_connectivity_cap() -> None:
     cfg = Config()
     engine = replay(club_rows() + wide_rows(), cfg=cfg, as_of=END)
+    verified_cap = _math._shown_below(cfg.established_reliability_threshold)
     for pid in CLUB + WIDE:
         summary = engine.player_summary(pid, DOUBLES)
         state = engine.state(pid, DOUBLES)
         earned = reliability(state, cfg, END)
-        assert summary.reliability == earned
+        if state.verified_matches_played < cfg.established_min_verified_matches:
+            assert summary.reliability == min(earned, verified_cap)
+        else:
+            assert summary.reliability == earned
         assert summary.established is (
             earned >= cfg.established_reliability_threshold
             and state.verified_matches_played >= cfg.established_min_verified_matches

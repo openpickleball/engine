@@ -17,6 +17,8 @@ from open_engine import (
     RatingEngine,
     RatingFormat,
     _math,
+    evaluate,
+    prequential_predictions,
     reliability,
     replay,
 )
@@ -232,6 +234,30 @@ def test_cap_changes_no_rating_or_rd() -> None:
     b = free.player_summary("p", D, as_of=on)
     assert (a.rating, a.rd) == (b.rating, b.rd)
     assert a.reliability < b.reliability
+
+
+def test_cap_changes_no_match_result_prediction_or_evaluation() -> None:
+    # The same mixed ledger with the cap on (Config()) and off (a minimum of 0).
+    sr = self_reported_wins(30)
+    matches = sr + verified_wins(4, sr[-1].played_on)
+    capped_cfg = Config()
+    free_cfg = Config(established_min_verified_matches=0)
+    capped, free = RatingEngine(capped_cfg), RatingEngine(free_cfg)
+    for match in matches:
+        result = capped.record(match)
+        assert result.counted
+        assert result == free.record(match)
+        if match is sr[-1]:
+            # The cap is in effect here: the shown reliability differs.
+            on = match.played_on
+            assert capped.player_summary("p", D, as_of=on).reliability == 59.9
+            assert free.player_summary("p", D, as_of=on).reliability > 59.9
+    predictions = prequential_predictions(matches, cfg=capped_cfg, burn_in_matches=0)
+    assert predictions
+    assert predictions == prequential_predictions(matches, cfg=free_cfg, burn_in_matches=0)
+    assert evaluate(matches, cfg=capped_cfg, burn_in_matches=0) == evaluate(
+        matches, cfg=free_cfg, burn_in_matches=0
+    )
 
 
 def test_fingerprints_and_snapshot_version_unchanged() -> None:
