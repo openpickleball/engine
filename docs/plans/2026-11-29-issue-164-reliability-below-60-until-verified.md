@@ -52,7 +52,7 @@ This is a label only. No rating, RD, K, `MatchResult`, prediction, `evaluate`, `
 
 ## Order of work
 
-1. Write `tests/test_verified_reliability_cap.py` with criteria 1 to 8 and 10. Run it: it fails on criteria 1, 3, 5 (helper missing), 6, and passes on 2, 4, 7, 8, 10 where they already hold.
+1. Write `tests/test_verified_reliability_cap.py` with criteria 1 to 10. Run it: it fails on criteria 1, 3, 5 (helper `_shown_below` missing), 6, and on the asserts in the criterion 7 and 9 tests that the shown reliability is capped, and passes on 2, 4, 7's `imported_reliability`, 8, and 10 where they already hold.
 2. Add the helper and the cap in `player_summary`. Run the new tests green.
 3. Run the full suite. Update the asserts in `tests/test_verified_established.py` and any others the change breaks for the stated reason.
 4. Docstrings, docs, README, changelog.
