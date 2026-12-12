@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "openpickleball-engine"
 dynamic = ["version"]
-description = "Reference rating engine for OPEN, the Open Pickleball Evaluation Network (outputs are not OPEN ratings, not for production use)"
+description = "Reference rating engine for OPEN, the Open Pickleball Evaluation Network (reference implementation; outputs are provisional and are not OPEN ratings)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-or-later"
@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "OPEN contributors" }]
 keywords = ["pickleball", "rating", "elo", "sports"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
