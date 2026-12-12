@@ -10,7 +10,7 @@ File: `src/open_engine/params/v1.json`. Parameter fingerprint: `f9149f3c38a01efc
 
 ### Reason
 
-v1 is the first set fitted on match data. The `Config()` defaults are uncalibrated placeholders. v1 declares a scale of 1.0 for side-out and for rally scoring, scales K by the fitted side-out scale (1.0 / 1.112), and fits the side-out win calibration, which the defaults leave at 1.0. It ships as a named set, not as the default, and the defaults are revisited on new data (see "Default-change rule and result").
+v1 is the first set fitted on match data. The `Config()` defaults are uncalibrated placeholders. v1 declares a scale of 1.0 for side-out and for rally scoring, scales K by the fitted side-out scale (1.0 / 1.112), and fits the side-out win calibration, which the defaults leave at 1.0. It ships as a named set, not as the default (see "Default-change rule and result").
 
 ### Values
 
@@ -41,7 +41,7 @@ The rule was fixed before the run. It compared `Config()` against v1 on 1,018 po
 - Brier score: +0.004680, interval [-0.004359, +0.013895].
 - Log loss: +0.009338, interval [-0.010563, +0.029472].
 
-The gain bar needed a lower bound above 0 on Brier score or on log loss. It failed: neither lower bound is above 0. The non-inferiority bar, a Brier lower bound above -0.005, passed. It is set on Brier only: the log loss lower bound is below -0.005, so v1 is not shown to be no worse on log loss. So `Config()` keeps its defaults, and v1 ships as a named set that a caller loads on purpose. The defaults will be checked again with the same rule on new data, after the future-play test the evaluation registered in advance.
+The gain bar needed a lower bound above 0 on Brier score or on log loss. It failed: neither lower bound is above 0. The non-inferiority bar, a Brier lower bound above -0.005, passed. It is set on Brier only: the log loss lower bound is below -0.005, so v1 is not shown to be no worse on log loss. So `Config()` keeps its defaults, and v1 ships as a named set that a caller loads on purpose. The evaluation had registered a test on later matches in advance. It was [withdrawn on 2026-12-05](https://github.com/openpickleball/evaluation/blob/main/preregistration/README.md) and will not be scored. Under the evaluation's [draft method](https://github.com/openpickleball/evaluation/blob/main/METHOD.md), each later cycle scores the locked release, which is v1 at first, and reports `Config()` beside it for information. Whether the defaults change is the engine maintainers' decision, and a cycle result is evidence for it.
 
 ### Shift summary
 
