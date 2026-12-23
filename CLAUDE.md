@@ -24,6 +24,8 @@ The engine is the reference implementation. Its outputs are not OPEN ratings, an
 - `scripts/check_wheel.py`: checks a built wheel's members: only the `open_engine` files in `PACKAGE_FILES`, all of them present (`py.typed` and the parameter set files included), and one `openpickleball_engine-<version>.dist-info` directory. CI's `package` job and the release build run it. A new file in `src/open_engine/` (a module or a parameter set) goes in `PACKAGE_FILES`; `tests/test_check_wheel.py` fails until it does.
 - `scripts/check_installed_wheel.py`: run with `-I` by a clean virtual environment's Python that has only the built wheel installed. It fails unless `open_engine` imports from outside the checkout and every published parameter set, `v1` with its fingerprint written out, loads with `Config.published`. CI's `package` job and the release build run it. A virtual environment inside the checkout counts as the checkout, so make it elsewhere.
 - `scripts/check_release.py`: checks that a release tag is `v` plus the version of the built sdist and wheel, and that `dist/` holds nothing else. The release workflow runs it.
+- `scripts/audit_dependencies.py`: runs pip-audit (the `audit` dependency group) on every package in `uv.lock` and `.github/requirements/release.txt`. `.github/workflows/audit.yml` runs it. `.github/pip-audit-exceptions.toml` lists the accepted vulnerabilities, each with a reason and an expiry date.
+- `scripts/scan_secrets.sh`: scans the changes in the full git history with gitleaks. `scripts/check_scan_secrets.sh` checks that scan on throwaway repositories. `.github/workflows/secrets.yml` runs both.
 - `docs/behavior.md`: the published behavior notes (input types, errors, ledger order, duplicates, late matches, imbalance, snapshots, and the rest) and the production requirements the backend must meet.
 - `docs/releasing.md`: the release workflow, its one-time setup, and the steps for each release.
 - `docs/parameters.md`: maintenance and parameter versioning: identity, the parameter set file format and loader, the default-change rule, the existing-ratings rule, and the retuning rules.
@@ -36,7 +38,7 @@ The engine is the reference implementation. Its outputs are not OPEN ratings, an
 - Python 3.11 or later (`requires-python = ">=3.11"`, ruff `target-version = "py311"`). CI tests 3.11, 3.12, and 3.13, so do not use syntax or standard library features newer than 3.11. The public string enums subclass a private `_StrEnum` (a `StrEnum`), so `str()` and f-strings give the value. Modules use `from __future__ import annotations`.
 - No runtime dependencies (`dependencies = []`). Keep it that way: the standard library only.
 - Build backend hatchling. The version is read from `__version__` in `src/open_engine/_version.py`. The package ships `py.typed`.
-- Dev tools: pytest, ruff (lint rules `E`, `F`, `W`, `I`, `B`, `UP`, line length 100), mypy in strict mode, build, twine.
+- Dev tools: pytest, ruff (lint rules `E`, `F`, `W`, `I`, `B`, `UP`, `S`, line length 100), mypy in strict mode, build, twine. `S101` and `S311` are ignored in `tests/` only. Fix any other `S` finding, or suppress it on its own line with `# noqa: S### - reason`.
 
 ## Engine rules
 
@@ -87,7 +89,7 @@ twine check --strict dist/*
 
 The sdist ships only the paths in `only-include` under `[tool.hatch.build.targets.sdist]` in `pyproject.toml`, plus the `PKG-INFO` and `.gitignore` that hatchling adds. A new top-level path that must ship goes in that list and in `ALLOWED_TOP_LEVEL` in `scripts/check_sdist.py`. If it is in `only-include` but not in `ALLOWED_TOP_LEVEL`, the `package` job fails.
 
-CI also runs `.github/workflows/dco.yml` (the `sign-off` check) and `.github/workflows/pull-request.yml` (the `pull-request / check` check: the organization's shared commit message and description rules, from openpickleball/.github, pinned to a release commit) on every pull request, and the OpenSSF Scorecard workflow. GitHub Actions are pinned by commit SHA with the version in a comment; keep that form when Dependabot or a contributor bumps one.
+CI also runs `.github/workflows/dco.yml` (the `sign-off` check) and `.github/workflows/pull-request.yml` (the `pull-request / check` check: the organization's shared commit message and description rules, from openpickleball/.github, pinned to a release commit) on every pull request, `.github/workflows/audit.yml` (the `audit` check) and `.github/workflows/secrets.yml` (the `gitleaks` check) on every pull request and push to `main`, and the OpenSSF Scorecard workflow. The audit also runs weekly. Neither is part of the release gate. GitHub Actions are pinned by commit SHA with the version in a comment; keep that form when Dependabot or a contributor bumps one.
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls `test.yml` as its gate and publishes to TestPyPI and then, after a second approval, to PyPI (see `docs/releasing.md`). The `package` job and the release build install their tools from `.github/requirements/release.txt`, a hash-pinned lock. Never edit it by hand: regenerate it with the command in its header, on Linux (see `docs/releasing.md`).
 

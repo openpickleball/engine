@@ -11,7 +11,7 @@ import pytest
 from open_engine import LedgerConflictError
 
 ROUND_TRIPS: dict[str, Callable[[LedgerConflictError], object]] = {
-    "pickle": lambda e: pickle.loads(pickle.dumps(e)),
+    "pickle": lambda e: pickle.loads(pickle.dumps(e)),  # noqa: S301 - the test pickled this itself
     "copy": copy.copy,
     "deepcopy": copy.deepcopy,
 }

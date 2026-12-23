@@ -151,7 +151,7 @@ def _outcome(expression: str, hash_seed: str) -> str:
             print("no error")
         """
     )
-    done = subprocess.run(
+    done = subprocess.run(  # noqa: S603 - a script the test wrote, no shell
         [sys.executable, "-c", script],
         env={**os.environ, "PYTHONHASHSEED": hash_seed},
         capture_output=True,

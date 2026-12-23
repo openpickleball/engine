@@ -6,7 +6,7 @@ The workflow uses Trusted Publishing. TestPyPI and PyPI each trust a short-lived
 
 ## What the workflow does
 
-1. `gate` reruns `test.yml` on the tagged commit: lint, type check, and tests on every supported Python version, plus the package build check.
+1. `gate` reruns `test.yml` on the tagged commit: lint, type check, and tests on every supported Python version, plus the package build check. It does not run the vulnerability audit (`audit.yml`) or the secret scan (`secrets.yml`), which run on the push to `main`.
 2. `build` checks that the tagged commit is on `main`. It installs `build`, `hatchling`, and `twine` from the hash-pinned lock in `.github/requirements/release.txt` and builds the sdist and wheel once. Then it runs `scripts/check_sdist.py`, `scripts/check_wheel.py` (which fails unless the wheel holds only the `open_engine` modules and parameter set files and one complete dist-info directory), `scripts/check_installed_wheel.py` (run with the Python of a clean virtual environment that has only the built wheel installed, which fails unless every published parameter set loads from it), and `scripts/check_release.py`, which fails unless the tag is exactly `v` plus the version in both file names and `dist/` holds nothing else. It runs `twine check --strict` and uploads `dist/` as an artifact.
 3. `publish-testpypi` runs in the `testpypi` environment. It downloads that artifact and publishes it to TestPyPI.
 4. `publish-pypi` runs in the `pypi` environment, only after `publish-testpypi` succeeds. It downloads the same artifact and publishes it to PyPI.

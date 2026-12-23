@@ -1,0 +1,14 @@
+# Known vulnerabilities in the locked dependencies that are accepted for now.
+# scripts/audit_dependencies.py reads this file and fails on any it does not list.
+# Update the package instead when a fixed version exists.
+#
+# Each entry needs all four keys:
+#
+#   [[exception]]
+#   id = "GHSA-xxxx-xxxx-xxxx"  # the advisory's id, or one of its aliases (CVE, PYSEC)
+#   package = "example"         # covers the advisory in this package only
+#   reason = "Why the vulnerability does not matter here."
+#   expires = 2027-01-31        # the last day it is accepted (UTC), then the audit fails
+#
+# Remove an entry once its package is updated. The audit fails on an entry whose
+# package is in neither uv.lock nor .github/requirements/release.txt.

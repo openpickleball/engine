@@ -19,7 +19,7 @@ def test_there_are_examples() -> None:
 
 @pytest.mark.parametrize("script", EXAMPLES, ids=lambda path: path.name)
 def test_example_runs(script: Path) -> None:
-    done = subprocess.run(
+    done = subprocess.run(  # noqa: S603 - runs this repository's own examples, no shell
         [sys.executable, str(script)],
         cwd=ROOT,
         capture_output=True,

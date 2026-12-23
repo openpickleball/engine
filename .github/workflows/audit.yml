@@ -1,0 +1,45 @@
+name: Audit
+
+# Checks every locked dependency for known vulnerabilities
+# (scripts/audit_dependencies.py). The weekly run catches an advisory published
+# after a dependency was locked. This is not a job in test.yml, because the
+# release workflow calls that one, and a new advisory must not stop a release of
+# a package that has no runtime dependencies.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # uv uses the Python that setup-python installed.
+      UV_PYTHON_DOWNLOADS: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+          require-checksums: true
+          python-version: "3.11"
+          enable-cache: false
+      # Installs pip-audit and what it needs, not the engine. Fails if uv.lock is
+      # out of step with pyproject.toml.
+      - name: Install
+        run: uv sync --locked --only-group audit --no-build
+      - name: Audit
+        run: uv run --no-sync python scripts/audit_dependencies.py

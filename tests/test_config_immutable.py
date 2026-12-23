@@ -171,7 +171,7 @@ def test_config_is_not_equal_to_other_types() -> None:
 @pytest.mark.parametrize("make", CONFIGS.values(), ids=list(CONFIGS))
 @pytest.mark.parametrize(
     "clone",
-    [copy.copy, copy.deepcopy, lambda c: pickle.loads(pickle.dumps(c)), lambda c: replace(c)],
+    [copy.copy, copy.deepcopy, lambda c: pickle.loads(pickle.dumps(c)), lambda c: replace(c)],  # noqa: S301 - the test pickled this itself
     ids=["copy", "deepcopy", "pickle", "replace"],
 )
 def test_copies_are_equal_and_still_read_only(
