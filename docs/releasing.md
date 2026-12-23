@@ -48,7 +48,7 @@ GitHub runs the `release.yml` from the tagged commit. Someone who can push a tag
 ## Making a release
 
 1. In a pull request, set `__version__` in `src/open_engine/_version.py` to the new version. It is the one place the version is set: `open_engine.__version__`, the `Config.version` default, and the build all read it. A dev release such as `0.3.0.dev1` or a release candidate such as `1.0.0rc1` counts as a release. Use the canonical version form (`0.3.0.dev1`, not `0.3.0-dev1`; `1.0.0rc1`, not `1.0.0-rc1`). Update the pinned version in the Install section of `README.md` (`openpickleball-engine==<version>`) to the same version; `tests/test_readme.py` fails if it pins any other. Leave the plain install line, `pip install openpickleball-engine`, as it is. For every release, dev releases and release candidates included, move the `## [Unreleased]` entries in `CHANGELOG.md` under a new section for the version, and update the compare links at the bottom. For each published set, look at its row in `RELEASED` in `tests/test_parameter_set_carry_over.py`. If the row does not end with the set's current parameter fingerprint, add it at the end. That is the case for a new set, whose row is empty, and after a `Config` field was added. From then on the tests fail if the fingerprint drops off the record.
-2. Merge it, then tag the commit on `main` and push the tag:
+2. Merge it, then tag the commit on `main` and push the tag. Until the tag is pushed, merge no pull request that adds a `Config` field: the release would ship a parameter fingerprint that `RELEASED` does not list.
 
    ```bash
    git fetch origin && git tag v0.3.0.dev1 origin/main && git push origin v0.3.0.dev1
