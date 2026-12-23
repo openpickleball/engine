@@ -41,7 +41,7 @@ Two new frozen dataclasses in `_model.py`, both exported:
 
 ### What the counts mean
 
-Each count is the smallest number of assumed matches, 0 included, that, recorded on top of the stored state, bring `PlayerSummary.reliability` at the same reference date to at least `target`. It is measured as displayed: rounded to 1 place, with the verified match cap (issue #164) and the connectivity cap applied. With the default target above 0, that is also when `established` becomes true.
+Each count is the fewest assumed matches, 0 included, that would bring `PlayerSummary.reliability` at the same reference date to at least `target`, starting from the stored state, if each one counted and moved the player and the player's connectivity stayed as it is. It is measured as displayed: rounded to 1 place, with the verified match cap (issue #164) and the connectivity cap applied. With the default target above 0, that is also when `established` becomes true.
 
 The method steps the state match by match in the way `_apply_update` does: RD inflated to the reference date, then one shrink per match, the verified count up by one, and contacts dated on the reference date.
 
@@ -82,7 +82,7 @@ Not chosen:
 1. `reliability_path` returns the fields above for a stored player and for a known player with no state in the format, with `player_summary`'s reference date rules and errors.
 2. Each count that is not None equals an actual replay: after that many assumed matches `player_summary(...).reliability` is at least the target, and after one fewer it is below. Checked in singles and doubles, for new and same contacts, under `Config()` and v1. A new doubles player gives 8 and 15; a new singles player 10 and 19.
 
-   Limit: this holds for a reference date after every match the player's stored state reflects. With an earlier `as_of`, the count starts from the stored state and equals assumed matches recorded live, late, on that date. A replay that puts them in date order can need more or fewer. The reason is `player_summary`'s reference date rules, which the issue asks for: an earlier `as_of` does not rebuild past state.
+   Limit: this holds where each assumed match counts and moves the player (so on a date after the capture date of any import), connectivity stays as it is, and the reference date is after every match the player's stored state reflects. With an `as_of` before one of those matches, the count starts from the stored state, and under the same conditions it equals assumed matches recorded live, late, on that date. A replay that puts them in date order can need more or fewer. The reason is `player_summary`'s reference date rules, which the issue asks for: an earlier `as_of` does not rebuild past state.
 3. Tests cover a new player, a player blocked only by the verified minimum, one blocked only by certainty, one already at the target (all zeros where the issue says so), a target that the same contacts cannot reach, and a connectivity-capped player.
 4. The call changes no engine state: the snapshot, a resume, and every state object are the same after it, and only the connectivity cache can fill.
 5. No rating, RD, reliability, `Config` field, fingerprint, or snapshot changes, and `PlayerSummary` does not change.

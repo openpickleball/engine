@@ -73,8 +73,8 @@ _RELIABILITY_STEP = 0.1
 
 # The match RatingEngine.reliability_path assumes: league, best of 3 that
 # went to three games, to 11 when the config accepts a game to 11. Issue #197
-# sets it, as a common verified match. It is a declared choice, not a
-# calibrated one, and it changes no rating.
+# sets it, so that every app states the same assumption. It is a declared
+# choice, not a calibrated one, and it changes no rating.
 _ASSUMED_MATCH_TYPE = MatchType.LEAGUE
 _ASSUMED_BEST_OF = 3
 _ASSUMED_GAMES = 3
@@ -393,8 +393,9 @@ def _matches_to_reach(
     """
     The fewest matches on a date after which reliability is at least target, or None.
 
-    It steps the state as _apply_update does: RD grown to the date, then for
-    each match one RD shrink, one more verified match, and the new contacts
+    It takes each match as counted and moving the player, and steps the
+    state as _apply_update does: RD grown to the date, then for each match
+    one RD shrink, one more verified match, and the new contacts
     (first_contacts for the first match, later_contacts for each later one).
     Reliability has the verified match cap and not the connectivity cap.
     None means that no count up to _PATH_MATCH_LIMIT reaches the target. A
