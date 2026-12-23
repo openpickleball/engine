@@ -34,7 +34,7 @@ CodeQL `extended` is already done (ticked in the issue), so it is not part of th
 
 `scripts/scan_secrets.sh` and `scripts/check_scan_secrets.sh` are ported from the backend, with their issue references written as `openpickleball/backend#N`. The first scans one revision's whole history, redacts findings, and fails when the scan was incomplete (gitleaks itself exits 0 when its `git log` fails). The second proves that on throwaway repositories, and runs in the job before the real scan. No `.gitleaksignore` is added, since there are no findings to list.
 
-**ruff.** Add `S` to `select`, and `[tool.ruff.lint.per-file-ignores]` with `"tests/**" = ["S101", "S311"]`. Outside those rules there are 11 findings, all in tests: `S301` (5, pickle round trips of objects or fixed bytes the test made), `S603` (5, subprocess calls with a fixed command), and `S102` (1, the README examples test). Each gets `# noqa: S### - reason` on its line.
+**ruff.** Add `S` to `select`, and `[tool.ruff.lint.per-file-ignores]` with `"tests/**" = ["S101", "S311"]`. Outside those rules there are 11 findings, all in tests: `S301` (6, pickle round trips of objects or fixed bytes the test made), `S603` (4, subprocess calls with a fixed command), and `S102` (1, the README examples test). Each gets `# noqa: S### - reason` on its line.
 
 ## Files that change
 
