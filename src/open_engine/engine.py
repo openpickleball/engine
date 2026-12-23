@@ -23,9 +23,9 @@ _model (Match, Player, the rating state, and the result records), _ledger
 _connectivity (network connectivity), _seeds (seed validation), _snapshot (the
 snapshot schema), _engine (RatingEngine, which records matches and takes and
 loads snapshots), _replay (replay, replay with per-match updates, and resume
-from a snapshot), and _evaluation
-(prequential_predictions, evaluate, fit_scale, and fit_win_calibration). This
-module re-exports their public names, so `from open_engine.engine import X`
+from a snapshot), and _evaluation (prequential_predictions, evaluate,
+group_win_predictions, fit_scale, and fit_win_calibration). This module
+re-exports their public names, so `from open_engine.engine import X`
 keeps working. Import a private name from the module that defines it. The
 one exception is _FrozenMapping, re-exported because pickles made between
 its addition and issue #133 name it here.
@@ -66,9 +66,11 @@ from ._evaluation import PredictionMode as PredictionMode
 from ._evaluation import PrequentialPrediction as PrequentialPrediction
 from ._evaluation import ScaleFit as ScaleFit
 from ._evaluation import WinCalibrationFit as WinCalibrationFit
+from ._evaluation import WinPredictionGroup as WinPredictionGroup
 from ._evaluation import evaluate as evaluate
 from ._evaluation import fit_scale as fit_scale
 from ._evaluation import fit_win_calibration as fit_win_calibration
+from ._evaluation import group_win_predictions as group_win_predictions
 from ._evaluation import prequential_predictions as prequential_predictions
 from ._ledger import MatchupKey as MatchupKey
 from ._ledger import ledger_order as ledger_order

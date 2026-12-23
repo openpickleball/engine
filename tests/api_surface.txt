@@ -316,6 +316,14 @@ dataclass WinCalibrationFit(object) init=True repr=True eq=True order=False unsa
     field at_bound: bool = False
     __init__(self, scoring: ScoringType, a: float, brier: float, brier_uncalibrated: float, n: int, at_bound: bool = False) -> None
 
+dataclass WinPredictionGroup(object) init=True repr=True eq=True order=False unsafe_hash=False frozen=True
+    field lower: float
+    field upper: float
+    field mean_predicted: float
+    field win_rate: float
+    field count: int
+    __init__(self, lower: float, upper: float, mean_predicted: float, win_rate: float, count: int) -> None
+
 def calibrate_win_probability(p: float, a: float) -> float
 
 def evaluate(matches: Iterable[Match], seed_players: Iterable[Player] = (), cfg [keyword_only]: Config | None = None, scoring [keyword_only]: ScoringType | None = None, burn_in_matches [keyword_only]: int = 5, mode [keyword_only]: PredictionMode = 'live', score_from [keyword_only]: date | None = None, anchor [keyword_only]: date | None = None) -> EvaluationReport
@@ -327,6 +335,8 @@ def fit_scale(matches: Iterable[Match], seed_players: Iterable[Player] = (), cfg
 def fit_win_calibration(matches: Iterable[Match], seed_players: Iterable[Player] = (), cfg [keyword_only]: Config | None = None, scoring [keyword_only]: ScoringType = ScoringType.SIDE_OUT, low [keyword_only]: float = 0.2, high [keyword_only]: float = 3.0, tolerance [keyword_only]: float = 0.001, burn_in_matches [keyword_only]: int = 5, mode [keyword_only]: PredictionMode = 'live', score_from [keyword_only]: date | None = None, anchor [keyword_only]: date | None = None) -> WinCalibrationFit
 
 def game_win_probability(p: float, game_format: GameFormat) -> float
+
+def group_win_predictions(predictions: Iterable[tuple[float | None, bool]]) -> tuple[WinPredictionGroup, ...]
 
 def ledger_order(match: Match) -> tuple[date, int, datetime, int, str]
 
