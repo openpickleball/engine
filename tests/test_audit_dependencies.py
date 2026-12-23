@@ -325,6 +325,19 @@ def test_main_fails_on_a_vulnerability_in_either_lock(
     assert "1 known vulnerability that is not accepted" in captured.err
 
 
+def test_main_lists_an_advisory_that_pip_audit_repeats_once(
+    audit: ModuleType, pip_audit: PipAudit, root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # pip-audit can report one advisory twice, with its aliases in another order.
+    first: dict[str, object] = {**VULN, "aliases": [ALIAS, "CVE-2026-1"]}
+    second: dict[str, object] = {**VULN, "aliases": ["CVE-2026-1", ALIAS]}
+    pip_audit.vulns["alpha==1.0"] = [first, second]
+    assert audit.main(root) == 1
+    captured = capsys.readouterr()
+    assert captured.out.count(f"alpha==1.0: {ADVISORY}") == 1
+    assert "1 known vulnerability that is not accepted" in captured.err
+
+
 @pytest.mark.parametrize("advisory", [ADVISORY, ALIAS])
 def test_main_passes_when_the_exception_names_the_id_or_an_alias(
     audit: ModuleType,

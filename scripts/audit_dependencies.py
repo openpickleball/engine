@@ -312,15 +312,16 @@ def main(root: Path = ROOT) -> int:
     for item in accepted:
         print(f"Accepted until {item.expires.isoformat()}: {item.id} in {item.package}")
     covered = {(normalize(item.package), item.id) for item in accepted}
-    open_findings = [
-        finding
+    # Keyed by pin and id, since pip-audit can report one advisory twice.
+    open_findings = {
+        (finding.pin, finding.id): finding
         for finding in findings
         if not any(
             (normalize(finding.pin.name), advisory) in covered
             for advisory in (finding.id, *finding.aliases)
         )
-    ]
-    for finding in open_findings:
+    }
+    for finding in open_findings.values():
         print(finding)
     if open_findings:
         count = len(open_findings)
