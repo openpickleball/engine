@@ -37,7 +37,7 @@ Not covered:
 - Additions in a minor release: new exports, new optional keyword parameters, new `Config` fields at the end of `Config` (each changes every `fingerprint()` and, unless it is added to the version labels, every `parameter_fingerprint()`), new fields at the end of an output dataclass, and new `RejectionReason` members. Code that reads a `RejectionReason` should handle a value it does not know.
 - Changing engine objects in place. `RatingEngine.player()` returns the engine's own `Player` record, not a copy: a live view that later calls change, as are the records in `players`. `RatingEngine.state()` returns the engine's own `RatingState` when the player has one stored in that format, not a copy, until a later update stores a new state in its place; the object returned before then keeps the old values. Other methods that return a stored state, such as `seed_provisional_rating`, do the same. `Player` and `RatingState` are mutable dataclasses, but changing one the engine holds in place is unsupported: it skips validation and the mark that lets a snapshot resume, and a release may change what such a change does. A `MatchResult` is new output for each call, so changing one changes no engine state.
 - Stored `Config.to_dict()` output. `Config.from_dict` takes exactly the keys of its own version, so a dict stored under another version can raise `ConfigError`. Keep the ledger and rebuild the config, as with a snapshot.
-- The label rules of `PlayerSummary`: how `reliability` is capped for display, and `established`. A minor release may change them without changing `parameter_fingerprint()`, which names the parameter values, not the label rules. The changelog records each change.
+- The label rules of `PlayerSummary`: how `reliability` is capped for display (`PlayerUpdate.reliability_after` follows the same rules), and `established`. A minor release may change them without changing `parameter_fingerprint()`, which names the parameter values, not the label rules. The changelog records each change.
 - Error message text, `repr` output, names reached only through `open_engine.engine`, `open_engine.winprob`, or a private module, and pickles made by another version. Keep the ledger: a full replay rebuilds the state under any version.
 
 ## Input types
@@ -372,6 +372,38 @@ The rows are checked in this order: LedgerConflictError for changed or reused ro
 
 Resume detects every row it is given that disagrees with the checkpoint. It cannot detect a seed that was withdrawn or corrected after the checkpoint, with or without `whole_ledger`. It cannot detect a late (backdated) row on or before the checkpoint date that you leave out, so given only the newer rows it cannot see one. Without `whole_ledger=True`, it also cannot detect a row on or before the checkpoint date that was removed (voided) from the ledger, or an edited one that you leave out. A void, an edit, or a late row on or before the checkpoint date, and a seed withdrawn or corrected after the checkpoint, each need a full replay. Resume raises for such an edited or late row when you pass it, and for a void when you pass `whole_ledger=True`, but the fix is still a full replay. Store a match before the replay that covers its date.
 
+## Per-match updates
+
+`replay_with_updates(matches, seeds, cfg=cfg, as_of=as_of)` runs the same full replay as `replay` and returns a `ReplayWithUpdates`. Its `engine` is the one `replay` gives for the same arguments, with the same `to_snapshot()`. Its `updates` hold one `MatchUpdate` for each update that counted, in [ledger order](#ledger-order). The engine does not work out peaks, windows, or upsets. The backend does that from the updates.
+
+It checks its arguments in the order `replay` does and raises the same errors. It takes no `from_snapshot`: a resume records only the rows after the checkpoint, so its updates would not cover the ledger.
+
+Which updates it holds:
+
+- A singles or overall doubles match that counts gives one update.
+- A mixed, men's, or women's doubles match that counts gives one in its own format. When its overall doubles update counts too, that one follows. The overall doubles update can be rejected while the category one counts, and there is none when `category_feeds_parent` is off.
+- A match that does not count gives none, and neither does a row after `as_of`.
+
+`MatchUpdate` fields:
+
+- `match_id` and `played_on` are the match's. `rating_format` is the rating pool this update moved.
+- `expected_a` and `actual_a` are those of the update's `MatchResult` (or of its `parent`, for overall doubles).
+- `win_probability_a` is what `predict_win_probability` gives just before the match for the same teams, rating format, game format, and `best_of`. It is None when that method raises `EvaluationError`: the game format's `win_by` is not 1 or 2, or the probability is too large to compute, as for a `best_of` of 3001. The match still counts.
+- `team_a` and `team_b` hold a `PlayerUpdate` for each player, in the match's order.
+
+`PlayerUpdate` fields:
+
+- `rating_before` and `rating_after` are the player's rating in `rating_format` just before and just after the match, rounded to 3 places as `PlayerSummary.rating` is. For a player with no rating there yet, `rating_before` is the starting rating the match used.
+- `delta` is the player's entry in `MatchResult.deltas`, rounded to 5 places. The ratings are rounded to 3, so `rating_before + delta` can differ from `rating_after`.
+- `reliability_after` is the `PlayerSummary.reliability` the player has just after the match, with `played_on` as the reference date. Both display caps apply, so it can be below what `reliability()` gives.
+- `frozen` is True when the match is dated on or before the player's imported baseline. The match did not move the player, so `delta` is 0.0 and the two ratings are equal.
+
+A player's `rating_after` can differ from the `rating_before` of their next update in the same category format. While a player is frozen there and has no stored category rating, the category rating follows their overall doubles rating.
+
+The updates belong to one replay. A void, an edit, a late row, a changed seed, or a new config can change any of them, so replace all of a ledger's stored updates after each replay. Voiding the match that gave a player their highest rating, for example, takes that peak away.
+
+It takes more time and memory than `replay`, for the reliability and win probability of every update. With `connectivity_reliability_cap` set it is far slower on a large ledger, because it measures the whole network again after each match. Neither `Config()` nor `v1` sets that cap.
+
 ## Snapshots and checkpoints
 
 `RatingEngine.to_snapshot()` returns the engine's whole state (schema version 9) as plain JSON data, and `RatingEngine.from_snapshot(snapshot, cfg)` builds the engine back, from the dict or from `json.loads` of its text, after validating every key, type, and range and checking the config version and fingerprint, and replay_info's params_version and parameter fingerprint, against cfg (see [`RatingEngine.to_snapshot`](#ratingengineto_snapshot), [`RatingEngine.from_snapshot`](#ratingenginefrom_snapshot), and [Snapshot schema](#snapshot-schema)). A snapshot of a replay is a checkpoint, which `replay(..., from_snapshot=snapshot)` resumes from (see [Replay and resume](#replay-and-resume)).
@@ -464,6 +496,7 @@ Uses the raw win probabilities computed with cfg's scale, so fit the scale first
 - Do not show `possible_duplicate_of` (or possible_duplicates) to whoever submitted the match. It reveals another report's match_id and that those players played that result on that date.
 - Verify a match's status as you verify its scores. A status other than completed keeps a match from moving any rating, so a team could report a loss as a forfeit, retirement, or unfinished match to avoid it. The engine cannot tell; the backend must. The engine does not record which team forfeited or retired, so the backend stores that.
 - Set match_type from organizer, league, or club provenance, and never let whoever submits a match choose a verified type (tournament, league, or rec_verified). match_type sets a match's weight and decides whether it counts toward PlayerSummary.established, so a self-reported match relabeled as verified would let players report their way to established. The engine cannot tell; the backend must.
+- Take care with what a `MatchUpdate` reveals. One in mixed, men's, or women's doubles can reveal a player's gender division, and `rating_before` shows every other player's rating at that time. Show players the overall doubles update unless they have agreed to share the category, and show another player's values only where that player's rating is visible.
 - Assign match_ids in the backend. A party that can choose a match_id can submit a match that gets rejected under it first (for example one that is not completed or not confirmed), and then the real match with that id never counts live (replay raises LedgerConflictError for the pair). DUPLICATE_MATCH_ID does not say whether the id was counted or reserved.
 - Give a corrected resubmission a new match_id, keep the rejected row in the ledger, and resubmit only after the rejections [Match ids, rejections, and resubmission](#match-ids-rejections-and-resubmission) allows.
 - Require verified identity and authorized evidence before importing an external rating. An external refresh can never overwrite an OPEN-earned rating once OPEN matches have been processed.

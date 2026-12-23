@@ -29,18 +29,20 @@ from open_engine import (
     MatchResult,
     MatchStatus,
     MatchType,
+    MatchUpdate,
     Player,
     PlayerError,
+    PlayerUpdate,
     RatingEngine,
     RatingFormat,
     ReferenceDateError,
+    ReplayWithUpdates,
     ScoringType,
     UnknownPlayerError,
     ledger_order,
     replay,
+    replay_with_updates,
 )
-from open_engine._model import MatchUpdate, PlayerUpdate
-from open_engine._replay import ReplayWithUpdates, replay_with_updates
 
 S = RatingFormat.SINGLES
 D = RatingFormat.DOUBLES

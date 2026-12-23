@@ -66,7 +66,7 @@ Not chosen:
 - `src/open_engine/_replay.py`: `ReplayWithUpdates`, `replay_with_updates`, and an optional private `updates` list on `_replay`. When it is None, the loop does what it does today.
 - `src/open_engine/engine.py`, `src/open_engine/__init__.py`: exports.
 - `src/open_engine/winprob.py`: `_capped` visits only live scores (see "A very large cap" under Risks), with `tests/test_winprob_large_cap.py`.
-- `tests/test_replay_with_updates.py` (new), `tests/api_surface.txt` (regenerated), and any test that lists public classes or functions by hand.
+- `tests/test_replay_with_updates.py` (new), `tests/test_api.py` (its list of public names), `tests/api_surface.txt` (regenerated), and any test that lists public classes or functions by hand.
 - `README.md`, `CHANGELOG.md`, `docs/behavior.md` (a "Per-match updates" section after "Replay and resume", and a backend requirement), `CLAUDE.md` (the `_replay.py` line).
 
 ## Order of work
@@ -79,7 +79,7 @@ The collector reads each player's rating with `_peek_state` before `_record`, fo
 
 ## Risks
 
-- **Slower and larger.** Reliability costs about 70 microseconds per player and format, against about 120 microseconds per match for the replay itself, so this can take several times as long as `replay()`. Setting `connectivity_reliability_cap` adds a network build per date and update (about 120 ms for 1,500 players); neither `Config()` nor `v1` sets it. The live drive measures time and memory at 25,000 matches, and the docs say it costs more. `replay()` is unaffected.
+- **Slower and larger.** Reliability costs about 70 microseconds per player and format, against about 120 microseconds per match for the replay itself, so the first estimate was several times as long as `replay()`. Measured, it takes about 1.5 times as long (25,000 matches among 1,500 players under `v1`). Setting `connectivity_reliability_cap` adds a network build per date and update (about 120 ms for 1,500 players); neither `Config()` nor `v1` sets it. The live drive measures time and memory at 25,000 matches, and the docs say it costs more. `replay()` is unaffected.
 - **A very large cap.** Found while implementing. A match can count with any `GameFormat.cap`, and `_capped` looped over every score up to the cap, so its time grew with the square of the cap (0.3 s at 3,000, minutes at 100,000). One such row would stall `replay_with_updates`. The loop now visits only scores with a chance above 0. The returned floats are the same.
 - **A stale connectivity cache.** The cache is cleared by `_changed`. A test with the cap set covers it.
 - **Privacy.** A mixed, men's, or women's entry reveals a gender division, and ratings before a match reveal other players' ratings. The behavior notes tell the backend to show the overall doubles entry.

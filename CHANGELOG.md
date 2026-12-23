@@ -6,6 +6,10 @@ The engine is the reference implementation of the OPEN rating method. Its output
 
 ## [Unreleased]
 
+### Added
+
+- `replay_with_updates(matches, seed_players, cfg=..., as_of=...)`, a full replay that also reports what each counted match did. It returns a `ReplayWithUpdates` with the `engine` that `replay` gives for the same arguments and `updates`, a tuple of `MatchUpdate` in ledger order. Each `MatchUpdate` has the match's expected and actual performance, team A's calibrated chance to win (None when the engine cannot give one), and a `PlayerUpdate` for each player: the rating before and after, the change, the reliability shown after the match, and whether the player was frozen. A category match gives its own update and one for overall doubles when that counted. The backend can work out peaks, rating changes, and upsets from these. See `docs/behavior.md`, "Per-match updates". `replay` and `record` are unchanged, and no `Config` field, fingerprint, or snapshot changes (issue #191).
+
 ### Changed
 
 - `PlayerSummary.reliability` stays below a nonzero `Config.established_reliability_threshold` until the state has `Config.established_min_verified_matches` verified matches. Until then it is at most the largest 1-place value below the threshold: 59.9 under `Config()` and `v1`, and 0.0 for a threshold of 0.0. A player with 30 confirmed self-reported matches and no verified ones showed 68.3 and now shows 59.9. When the connectivity cap also applies, the lower one wins. It is a fixed rule that reuses the two existing label fields, so no `Config` field, parameter fingerprint, snapshot version, or public signature changes. `reliability()`, `established`, and `imported_reliability` are unchanged, and no rating, RD, prediction, evaluation, or replay output changes. A minimum of 0 turns it off (issue #164).
