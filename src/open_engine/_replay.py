@@ -121,8 +121,8 @@ def replay_with_updates(
     """
     replay(), also reporting what each counted match did to each player.
 
-    It always replays the whole ledger given. It costs more time and memory
-    than replay(), so use replay() when the updates are not needed.
+    It is always a full replay, never a resume. It can take more time and
+    memory than replay(), so use replay() when the updates are not needed.
 
     Args:
         matches: The ledger rows, as for replay.

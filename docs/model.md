@@ -53,7 +53,7 @@ A counted match can move the rating. A frozen player gets 0.0, and a player at a
 
 ## Starting states
 
-A seed given to `RatingEngine.add_player` or `replay` sets a state directly, under the seed rules listed in `add_player`. It can carry any rating in range, including an `open_provisional` one other than `cfg.default_rating`. Otherwise the engine builds one of these three states itself.
+A seed given to `RatingEngine.add_player`, `replay`, or `replay_with_updates` sets a state directly, under the seed rules listed in `add_player`. It can carry any rating in range, including an `open_provisional` one other than `cfg.default_rating`. Otherwise the engine builds one of these three states itself.
 
 **New player** (`RatingEngine._new_state`):
 

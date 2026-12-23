@@ -500,7 +500,7 @@ class PlayerUpdate:
     rating_before: float  # rounded to 3 places
     rating_after: float  # rounded to 3 places
     delta: float  # rounded to 5 places
-    reliability_after: float  # as PlayerSummary.reliability, both display caps applied
+    reliability_after: float  # as PlayerSummary.reliability, display caps applied
     frozen: bool  # the match is dated on or before the player's imported baseline
 
 
@@ -522,7 +522,7 @@ class MatchUpdate:
 
     match_id: str
     played_on: date
-    rating_format: RatingFormat  # the rating pool this update moved
+    rating_format: RatingFormat  # the rating pool this update is in
     expected_a: float  # team A's expected share of points, rounded to 5 places
     actual_a: float  # team A's match performance, rounded to 5 places
     win_probability_a: float | None  # None when the engine cannot give one

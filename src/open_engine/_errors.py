@@ -70,9 +70,10 @@ class ReferenceDateError(OpenEngineError):
     No usable reference date to measure inactivity and reliability at.
 
     player_summary raises it when it gets no as_of and the engine was never
-    replayed, or when its as_of is not a plain date. replay and reliability
-    raise it when their as_of is not a plain date. A plain date is exactly
-    a date: a datetime or a date subclass is not one.
+    replayed, or when its as_of is not a plain date. replay,
+    replay_with_updates, and reliability raise it when their as_of is not a
+    plain date. A plain date is exactly a date: a datetime or a date
+    subclass is not one.
     """
 
 

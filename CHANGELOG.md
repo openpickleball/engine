@@ -8,7 +8,7 @@ The engine is the reference implementation of the OPEN rating method. Its output
 
 ### Added
 
-- `replay_with_updates(matches, seed_players, cfg=..., as_of=...)`, a full replay that also reports what each counted match did. It returns a `ReplayWithUpdates` with the `engine` that `replay` gives for the same arguments and `updates`, a tuple of `MatchUpdate` in ledger order. Each `MatchUpdate` has the match's expected and actual performance, team A's calibrated chance to win (None when the engine cannot give one), and a `PlayerUpdate` for each player: the rating before and after, the change, the reliability shown after the match, and whether the player was frozen. A category match gives its own update and one for overall doubles when that counted. The backend can work out peaks, rating changes, and upsets from these. See `docs/behavior.md`, "Per-match updates". `replay` and `record` are unchanged, and no `Config` field, fingerprint, or snapshot changes (issue #191).
+- `replay_with_updates(matches, seed_players, cfg=..., as_of=...)`, a full replay that also reports what each counted match did. It returns a `ReplayWithUpdates` with the `engine` that `replay` gives for the same arguments and `updates`, a tuple of `MatchUpdate` in ledger order. Each `MatchUpdate` has the match's expected and actual performance, team A's calibrated chance to win (None when the engine cannot give one), and a `PlayerUpdate` for each player: the rating before and after, the change, the reliability shown after the match, and whether the player was frozen. A counted category match gives its own update, and one for overall doubles when that counted too. The backend can work out peaks, rating changes, and upsets from these. See `docs/behavior.md`, "Per-match updates". `replay` and `record` are unchanged, and no `Config` field, fingerprint, or snapshot changes (issue #191).
 
 ### Changed
 
@@ -21,7 +21,7 @@ The engine is the reference implementation of the OPEN rating method. Its output
 
 ### Fixed
 
-- `game_win_probability`, `match_win_probability`, and `RatingEngine.predict_win_probability` answer quickly for a `GameFormat` with a very large `cap`. They looped over every score up to the cap, so a cap of 100,000 took minutes. They now visit only the scores a game can reach. No returned value changes (issue #191).
+- A very large `GameFormat.cap` no longer makes `RatingEngine.predict_win_probability` slow, nor `game_win_probability` and `match_win_probability` for a `p` from 0 to 1. They looped over every score up to the cap, so a cap of 100,000 could take minutes. They now stop once no unfinished score has a probability above 0. For a capped format the time still grows with the square of `points_to`, and a `p` outside 0 to 1 can still be slow with a very large cap. No returned value changes (issue #191).
 
 ## [1.0.0] - 2026-11-23
 

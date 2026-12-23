@@ -81,8 +81,9 @@ def _capped(p: float, points_to: int, win_by: int, cap: int) -> float:
     total = 0.0
     while reach:
         # Every live state here has the same number of points played. Only the
-        # states reached are visited, not every score up to the cap: past
-        # points_to few are live, and their probability soon underflows to 0.
+        # states reached are visited, not every score up to the cap. For p from
+        # 0 to 1, past points_to few are live, and their probability soon
+        # underflows to 0. For another p the loop can run all the way to the cap.
         for a, b in sorted(reach):
             prob = reach.pop((a, b))
             if prob == 0.0:

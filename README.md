@@ -123,7 +123,7 @@ Rating:
 
 - `RatingEngine`: holds players and matches, records matches, and predicts outcomes. Its `predict_point_share` and `predict_win_probability` methods give team A's expected point share and calibrated match win probability. `to_snapshot` saves its whole state as JSON-safe data, and `from_snapshot` loads it back (see "Snapshots and checkpoints"). Its `possible_duplicates` attribute maps the `match_id` of each match flagged or rejected as a possible duplicate to the `match_id` it repeats, live and after a replay. An entry never clears: a counted copy's `match_id` is processed, and a rejected copy's `match_id` is reserved, so neither can count again.
 - `replay`: rebuilds authoritative ratings from seeds and the match ledger as of a date. With `from_snapshot`, it resumes from a checkpoint instead of starting over. Add `whole_ledger=True` when passing the whole ledger, so resume also catches a row voided on or before the checkpoint date.
-- `replay_with_updates`: the same full replay, also returning what each counted match did to each player. The backend can work out peaks, rating changes, and upsets from it. It takes no snapshot, and it costs more than `replay`. See [Per-match updates](https://github.com/openpickleball/engine/blob/main/docs/behavior.md#per-match-updates).
+- `replay_with_updates`: the same full replay, also returning what each counted match did to each player. The backend can work out peaks, rating changes, and upsets from it. It takes no snapshot, and it can take more time and memory than `replay`. See [Per-match updates](https://github.com/openpickleball/engine/blob/main/docs/behavior.md#per-match-updates).
 - `ledger_order`: the sort key that sets the order of play in a ledger.
 - `reliability`: OPEN-earned reliability (0 to 100) for one rating state, from RD and partner and opponent variety. `PlayerSummary.reliability` also applies the network connectivity cap when `Config.connectivity_reliability_cap` is set, and stays below a nonzero `Config.established_reliability_threshold` until the state has `Config.established_min_verified_matches` verified matches.
 - `expected_point_share`: team A's expected share of points from two team ratings and a scale.
@@ -145,7 +145,7 @@ Results:
 
 - `MatchResult`: what `record` did with a match, including the rating changes.
 - `ReplayWithUpdates`: what `replay_with_updates` returns, the rebuilt `RatingEngine` and its updates in ledger order.
-- `MatchUpdate`: one counted match in one rating format, with team A's expected and actual performance, its calibrated chance to win, and each player's update.
+- `MatchUpdate`: one counted match in one rating format, with team A's expected and actual performance, its calibrated chance to win (None when the engine cannot give one), and each player's update.
 - `PlayerUpdate`: one player's rating before and after that match, the change, the reliability shown after it, and whether the player was frozen.
 - `RejectionReason`: why a match was not counted. `MATCH_NOT_COMPLETED` covers every status other than completed.
 - `PlayerSummary`: a player's rating, reliability, established flag, network connectivity, and provenance in one format, including the config's `params_version` and parameter fingerprint.
@@ -190,7 +190,7 @@ Errors (every class is a `ValueError`). [Errors](https://github.com/openpickleba
 
 ## Ledger order
 
-`replay` and `prequential_predictions` sort the ledger the same way whatever order the rows arrive in: by date, with untimed matches first on each date, then timed matches by the moment they were played. Rows that repeat a `match_id` count once when they are the same match, and any other repeat raises `LedgerConflictError`. See [Ledger order](https://github.com/openpickleball/engine/blob/main/docs/behavior.md#ledger-order).
+`replay`, `replay_with_updates`, and `prequential_predictions` sort the ledger the same way whatever order the rows arrive in: by date, with untimed matches first on each date, then timed matches by the moment they were played. Rows that repeat a `match_id` count once when they are the same match, and any other repeat raises `LedgerConflictError`. See [Ledger order](https://github.com/openpickleball/engine/blob/main/docs/behavior.md#ledger-order).
 
 ## Match performance
 
@@ -204,7 +204,7 @@ A new player with no seed starts at 3.5. A rating places a player relative to th
 
 ## Match status
 
-`Match.status` says how a match ended. It is a `MatchStatus` and defaults to `COMPLETED`. A match that is not completed (a forfeit, a retirement, or an incomplete match) is never rated, but `replay` accepts the row. A status keeps a match from moving any rating, so the backend should verify a status as it verifies scores. See [Match status](https://github.com/openpickleball/engine/blob/main/docs/behavior.md#match-status) and [Match fields](https://github.com/openpickleball/engine/blob/main/docs/behavior.md#match-fields).
+`Match.status` says how a match ended. It is a `MatchStatus` and defaults to `COMPLETED`. A match that is not completed (a forfeit, a retirement, or an incomplete match) is never rated, but `replay` and `replay_with_updates` accept the row. A status keeps a match from moving any rating, so the backend should verify a status as it verifies scores. See [Match status](https://github.com/openpickleball/engine/blob/main/docs/behavior.md#match-status) and [Match fields](https://github.com/openpickleball/engine/blob/main/docs/behavior.md#match-fields).
 
 ## Snapshots and checkpoints
 

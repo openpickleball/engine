@@ -350,8 +350,8 @@ class RatingEngine:
 
         A player is created by add_player, seed_provisional_rating,
         seed_external_rating, link_account, attach_external_id, or a counted
-        record (and so replay). An id named only in uncounted rows, or in rows
-        after a replay's as_of, has no player record.
+        record (and so replay and replay_with_updates). An id named only in
+        uncounted rows, or in rows after a replay's as_of, has no player record.
 
         The result is the engine's own record, not a copy: a live view of
         engine state that later calls change. Read it, do not change it.
@@ -592,7 +592,7 @@ class RatingEngine:
         """
         cfg = self.cfg
         # The same type rules the seed check applies, so every state seeded
-        # here is one add_player and replay accept.
+        # here is one add_player, replay, and replay_with_updates accept.
         if not _is_member(rating_format, RatingFormat):
             raise InvalidSeedError("rating_format must be a RatingFormat")
         if type(replace_unplayed_seed) is not bool:
@@ -1006,8 +1006,9 @@ class RatingEngine:
         Args:
             match: The match, exactly a Match. It is validated before any state
                 changes.
-            as_of: None for live processing. replay() passes a fixed as_of for
-                authoritative rebuilds. It only labels the update and must not be
+            as_of: None for live processing. replay() and
+                replay_with_updates() pass a fixed as_of for authoritative
+                rebuilds. It only labels the update and must not be
                 earlier than the match date.
 
         Returns:
@@ -1539,7 +1540,8 @@ class RatingEngine:
         state is the player's own state in the format. The first value has
         the connectivity cap; player_summary's imported_reliability and
         established use it. The second is PlayerSummary.reliability.
-        Connectivity is measured only when connectivity_reliability_cap is set.
+        This helper measures connectivity only when connectivity_reliability_cap
+        is set.
         """
         cfg = self.cfg
         earned = _reliability(state, cfg, reference)
