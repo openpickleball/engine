@@ -1,7 +1,7 @@
-"""Tests for the github-release job of .github/workflows/release.yml.
+"""Tests for the GitHub release steps of .github/workflows/release.yml.
 
-The job cannot run before a real tag, so its two shell steps run here with bash
-and a stub ``gh`` that records how it was called. No test uses the network. The
+The workflow cannot run before a real tag, so its shell steps that call ``gh`` run
+here with bash and a stub ``gh`` that records how it was called. No test uses the network. The
 source distribution ships no .github directory, so the tests skip there.
 """
 
@@ -24,6 +24,7 @@ TEXT = WORKFLOW.read_text(encoding="utf-8")
 JOB = "github-release"
 VERIFY_STEP = "Name and verify the bundles"
 CREATE_STEP = "Create the GitHub release"
+ABSENT_STEP = "Check no GitHub release exists for the tag"
 REPOSITORY = "example/engine"
 WHEEL = "openpickleball_engine-1.1.0-py3-none-any.whl"
 SDIST = "openpickleball_engine-1.1.0.tar.gz"
@@ -35,6 +36,9 @@ import json, os, sys
 args = sys.argv[1:]
 with open(os.environ["STUB_LOG"], "a", encoding="utf-8") as log:
     log.write(json.dumps(args) + "\\n")
+# Stands in for listing the releases with a filter on the tag in TAG.
+if args[0] == "api" and os.environ.get("TAG") == os.environ["STUB_RELEASED_TAG"]:
+    print("https://github.com/example/engine/releases/tag/" + os.environ["TAG"])
 failing = os.environ.get("STUB_FAIL")
 sys.exit(1 if failing and any(arg.endswith(failing) for arg in args) else 0)
 """
@@ -56,8 +60,8 @@ def steps(job: str) -> list[dict[str, str]]:
     return [blocks(f"        {step}", 8) for step in re.split(r"^ {6}- ", text, flags=re.M)[1:]]
 
 
-def step_named(name: str) -> dict[str, str]:
-    (step,) = [step for step in steps(JOB) if step.get("name", "").strip() == name]
+def step_named(name: str, job: str = JOB) -> dict[str, str]:
+    (step,) = [step for step in steps(job) if step.get("name", "").strip() == name]
     return step
 
 
@@ -86,10 +90,18 @@ def workspace(tmp_path: Path) -> Path:
 
 
 def run_step(
-    workspace: Path, name: str, tag: str = "v1.1.0", fail_on: str = ""
+    workspace: Path,
+    name: str,
+    tag: str = "v1.1.0",
+    fail_on: str = "",
+    job: str = JOB,
+    released_tag: str = "",
 ) -> tuple[int, list[list[str]]]:
-    """Run a shell step as the runner does; return its exit code and the gh calls."""
-    step = step_named(name)
+    """Run a shell step as the runner does; return its exit code and the gh calls.
+
+    What the step prints goes to step.out in the workspace.
+    """
+    step = step_named(name, job)
     values = {
         "github.ref_name": tag,
         "github.token": "stub-token",
@@ -116,12 +128,14 @@ def run_step(
             "GITHUB_REF": f"refs/tags/{tag}",
             "STUB_LOG": str(log),
             "STUB_FAIL": fail_on,
+            "STUB_RELEASED_TAG": released_tag,
         },
         capture_output=True,
         text=True,
         timeout=60,
         check=False,
     )
+    (workspace / "step.out").write_text(done.stdout, encoding="utf-8")
     calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
     return done.returncode, calls
 
@@ -230,3 +244,41 @@ def test_a_release_that_cannot_be_created_fails_the_step(workspace: Path) -> Non
     run_step(workspace, VERIFY_STEP)
     code, _ = run_step(workspace, CREATE_STEP, fail_on="v1.1.0")
     assert code != 0
+
+
+def test_an_existing_release_for_the_tag_stops_the_build(workspace: Path) -> None:
+    code, _ = run_step(workspace, ABSENT_STEP, job="build", released_tag="v1.1.0")
+    assert code != 0
+    message = (workspace / "step.out").read_text(encoding="utf-8")
+    assert message.startswith("::error::")
+    assert "https://github.com/example/engine/releases/tag/v1.1.0" in message
+    assert "Nothing was published" in message
+    assert "docs/releasing.md" in message
+
+
+def test_a_release_for_another_tag_does_not_stop_the_build(workspace: Path) -> None:
+    code, calls = run_step(workspace, ABSENT_STEP, job="build", released_tag="v1.1.0rc1")
+    assert code == 0
+    (args,) = calls
+    assert args[0] == "api"
+    assert "--paginate" in args
+    assert f"repos/{REPOSITORY}/releases?per_page=100" in args
+    assert ".tag_name == env.TAG" in args[args.index("--jq") + 1]
+
+
+def test_releases_that_cannot_be_listed_stop_the_build(workspace: Path) -> None:
+    code, calls = run_step(workspace, ABSENT_STEP, job="build", fail_on="per_page=100")
+    assert len(calls) == 1
+    assert code != 0
+
+
+def test_the_build_looks_for_a_release_before_it_hands_over_the_files() -> None:
+    build = steps("build")
+    names = [step.get("name", "").strip() for step in build]
+    uploads = [
+        number
+        for number, step in enumerate(build)
+        if step.get("uses", "").strip().startswith("actions/upload-artifact@")
+    ]
+    assert ABSENT_STEP in names
+    assert names.index(ABSENT_STEP) < min(uploads)
