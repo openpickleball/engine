@@ -37,7 +37,7 @@ def test_str_and_format_give_the_value(member: Enum) -> None:
 def test_other_enum_behavior_is_unchanged(member: Enum) -> None:
     cls = type(member)
     assert repr(member) == f"<{cls.__name__}.{member.name}: {member.value!r}>"
-    assert pickle.loads(pickle.dumps(member)) is member
+    assert pickle.loads(pickle.dumps(member)) is member  # noqa: S301 - the test pickled this itself
     assert json.dumps(member) == json.dumps(member.value)
     assert member == member.value
     assert cls(member.value) is member

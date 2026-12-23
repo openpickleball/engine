@@ -23,7 +23,7 @@ print(repr(game_win_probability({p}, GameFormat(points_to=11, win_by=2, cap=10**
 @pytest.mark.parametrize("p", [0.5, 0.55, 0.999])
 def test_a_very_large_cap_gives_the_uncapped_probability_quickly(p: float) -> None:
     try:
-        done = subprocess.run(
+        done = subprocess.run(  # noqa: S603 - a script the test wrote, no shell
             [sys.executable, "-c", _CODE.format(p=p)],
             capture_output=True,
             text=True,

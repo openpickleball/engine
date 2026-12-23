@@ -81,12 +81,12 @@ def test_a_pickle_made_before_issue_133_finds_the_class(cls: type) -> None:
     # Before #133 every class but the errors reported open_engine.engine,
     # and engine.py re-exports the errors too.
     stream = f"copen_engine.engine\n{cls.__qualname__}\n.".encode()
-    assert pickle.loads(stream) is cls
+    assert pickle.loads(stream) is cls  # noqa: S301 - fixed bytes the test wrote
 
 
 def test_a_config_survives_a_pickle_round_trip() -> None:
     cfg = Config(scale_by_scoring={ScoringType.RALLY: 3.0, ScoringType.SIDE_OUT: 3.5})
-    loaded = pickle.loads(pickle.dumps(cfg))
+    loaded = pickle.loads(pickle.dumps(cfg))  # noqa: S301 - the test pickled this itself
     assert loaded == cfg
     assert loaded.fingerprint() == cfg.fingerprint()
     assert type(loaded.scale_by_scoring) is _FrozenMapping
@@ -94,7 +94,7 @@ def test_a_config_survives_a_pickle_round_trip() -> None:
 
 def test_a_replayed_engine_survives_a_pickle_round_trip() -> None:
     engine = replay(_ledger(), _seeds(), as_of=date(2026, 6, 1))
-    loaded = pickle.loads(pickle.dumps(engine))
+    loaded = pickle.loads(pickle.dumps(engine))  # noqa: S301 - the test pickled this itself
     assert type(loaded) is RatingEngine
     assert loaded.to_snapshot() == engine.to_snapshot()
     assert loaded.replay_info == engine.replay_info

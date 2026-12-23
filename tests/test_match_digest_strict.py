@@ -111,7 +111,7 @@ print(_match_digest(m))
 
 def _digest_in_process(hash_seed: str) -> str:
     env = {**os.environ, "PYTHONHASHSEED": hash_seed}
-    done = subprocess.run(
+    done = subprocess.run(  # noqa: S603 - a script the test wrote, no shell
         [sys.executable, "-c", DIGEST_SCRIPT],
         env=env,
         capture_output=True,

@@ -34,7 +34,7 @@ def quick_start_block(readme: Path) -> str:
 def run_block(code: str) -> dict[str, Any]:
     """Run a code block and return the namespace it ran in."""
     namespace: dict[str, Any] = {"__name__": "__readme__"}
-    exec(compile(code, "README.md quick start", "exec"), namespace)
+    exec(compile(code, "README.md quick start", "exec"), namespace)  # noqa: S102 - runs this repository's own README
     return namespace
 
 

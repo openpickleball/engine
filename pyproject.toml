@@ -85,7 +85,15 @@ target-version = "py311"
 src = ["src", "tests", "examples"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP"]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+
+# Tests only. Never add src here: S311 is what reports a random generator in
+# engine code, which must be deterministic.
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101", # pytest tests are plain asserts
+    "S311", # seeded random generators make synthetic test data, not secrets
+]
 
 [tool.ruff.format]
 quote-style = "double"
