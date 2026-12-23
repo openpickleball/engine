@@ -57,6 +57,15 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
+CI installs the exact versions in `uv.lock`, checked by hash. To use the same versions, install with [uv](https://docs.astral.sh/uv/) instead:
+
+```bash
+uv sync --locked --extra dev
+source .venv/bin/activate
+```
+
+After changing the dependencies in `pyproject.toml`, run `uv lock`. To move to newer versions, run `uv lock --upgrade`. Commit `uv.lock` with the change: CI's Install step fails if it is out of date, sometimes with an error that `hatchling` is missing.
+
 Run the tests, linter, formatter, and type checker:
 
 ```bash
