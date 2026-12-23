@@ -24,7 +24,7 @@ Domain skills: none apply (no Django, API, UI, data, authentication, payments, o
 - Scorecard's `releasesAreSigned` probe matches the suffix `.sigstore.json`.
 - `gh release create` with files creates a draft, uploads every file, then publishes, and deletes the draft if an upload fails. Its help describes this for immutable releases.
 - Immutable releases: Settings, then the "Releases" section of the General page, "Enable release immutability". It covers future releases only. Assets and the tag are then locked. The title, the notes, and the pre-release and latest marks can still be edited.
-- `gh attestation verify --bundle` works without signing in. Runners have a `gh` that supports it.
+- `gh attestation verify --bundle` works without signing in, also with `GITHUB_ACTIONS=true` and no token. This was tried on 2.108.0 and on 2.106.0, the version the runner image lists. So the verify step gets no token.
 
 ## Files that change
 
@@ -63,6 +63,7 @@ Not chosen: attesting in the `build` job, which would give the job that runs the
 
 - The job cannot run before a real tag. The tests run the shell steps that call `gh` against a stub `gh`; signing, the uploads, and publishing are proven only by the first release.
 - It fails after PyPI already has the version. "Re-run failed jobs" reruns only this job on the same artifact. Check the Releases page first, and delete a leftover draft.
+- A maintainer could delete a release that the workflow cannot make again. Brad chose the recovery text that never advises deleting a published release (option A, comment on the issue, 2026-12-23), after two versions that listed when to delete one each got a case wrong. The cost: a release published by hand too early uses up a version number.
 - Someone who can push a `v*` tag can change `release.yml` on that commit, and what it signs still verifies. Provenance ties a file to a tag and its commit. It does not show that anyone approved it. The docs say so.
 
 ## Proof

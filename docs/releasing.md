@@ -79,18 +79,11 @@ A version can be uploaded only once. If a publish to TestPyPI or PyPI fails afte
 
 ### If the GitHub release goes wrong
 
-This is for versions after 1.0.0. The releases up to 1.0.0 were not made by the workflow: leave them as they are.
+This is for versions after 1.0.0. Do not delete a published release to make a run pass.
 
-The workflow can create the release only when the tag has none. Look at the [Releases page](https://github.com/openpickleball/engine/releases) before you change anything.
-
-1. Never delete a release that has both `.sigstore.json` files, or one marked as immutable. If the release has the wheel, the sdist, and both `.sigstore.json` files, it is done, whatever the run says.
-2. If a draft is left over from a failed `github-release` job, or someone published a release by hand and it is not immutable, delete it and keep its tag. Then, if a job failed, use "Re-run failed jobs" on the run, not "Re-run all jobs". If the run is still going or waiting for approval, let it go on.
-3. Some cases cannot be fixed this way:
-   - An immutable release was published by hand for the tag, even if it has been deleted since. GitHub does not allow another release for that tag name.
-   - The job has a bug. A rerun uses the `release.yml` of the tagged commit.
-   - More than 30 days have passed since the run. GitHub no longer allows a rerun.
-
-   If PyPI does not have the version yet, reject any waiting approval and ship the next version. If PyPI has it, leave the version without a release from the workflow.
+- If `build` stopped because a release already exists, nothing was published in that attempt. If the release has both `.sigstore.json` files, it is finished: leave it and the run as they are. If someone published it by hand, leave it and ship the next version.
+- If `github-release` failed and no release is published for the tag, delete any leftover draft and use "Re-run failed jobs", not "Re-run all jobs", within 30 days of the run.
+- If that does not work, or someone published a release by hand first, leave the version without a release from the workflow. A rerun uses the `release.yml` of the tagged commit, so it cannot pick up a fix.
 
 ## Verifying a release
 
