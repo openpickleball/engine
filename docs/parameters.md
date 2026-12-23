@@ -13,7 +13,7 @@ A config has two labels and two fingerprints.
 - `Config.parameter_fingerprint()` hashes every field but those two labels. It names the parameter values. The same values under another label, or under another release that does not change the `Config` payload, give the same fingerprint.
 - `Config.fingerprint()` hashes every field, both labels included. It names the exact config.
 
-A label is trusted only when the parameter fingerprint equals the one published for that set.
+A label is trusted only when the parameter fingerprint is one published for that set. A set can have more than one: PARAMETERS.md lists the current one and every earlier one ([why](#a-release-that-changes-the-config-payload)).
 
 ## What a shown rating carries
 
@@ -26,7 +26,7 @@ Take the engine version from the installed package (`open_engine.__version__`), 
 Each set is one file, `src/open_engine/params/v<N>.json`, named after its label. It is JSON with sorted keys and a two-space indent, ending in a newline. The loader reads three keys:
 
 - `params_version`: the label, such as `"v1"`.
-- `parameter_fingerprint`: the recorded `parameter_fingerprint()` of the values.
+- `parameter_fingerprint`: the recorded `parameter_fingerprint()` of the values in this release.
 - `parameters`: the config's `to_dict()` output without `version` and `params_version`.
 
 The other keys are provenance for people, and the loader does not read them: `frozen_on` (the data freeze date), `data` (match counts, dates, and the data version), `fitted_on_engine` (the engine release, commit, and fingerprints the evaluation ran with), and `evidence` (where the evaluation record lives). A file never holds match data.
@@ -47,11 +47,11 @@ cfg.parameter_fingerprint()  # "f9149f3c38a01efc"
 
 `Config.from_parameter_set(data)` takes a parsed file (`json.loads` output) and reads no file itself. It checks the file's label and recorded fingerprint against the sets this release publishes, a table in the engine. The label must name a published set, and the recorded fingerprint must be the one published for it. Then it builds the config with `version` set to the running package version and `params_version` set to the file's label, and checks that the built config's `parameter_fingerprint()` equals the recorded one. So a file cannot pass other values off as a published set or relabel one, which a label set by hand cannot promise. Any failure raises `ConfigError`. A label inside `parameters` is rejected, so the values cannot override the file's label. [Config validation](behavior.md#config-validation) lists every check in order.
 
-Publishing a new set needs an engine release that adds its file under `src/open_engine/params/`, its entry in PARAMETERS.md, and its entry in the engine's table, together. CI builds the wheel, installs it alone in a clean environment, and loads every published set from it.
+Publishing a new set needs an engine release that adds its file under `src/open_engine/params/`, its entry in PARAMETERS.md, and its entry in the engine's table, together. The same pull request adds the set to `OUTPUTS` in `tests/test_parameter_set_carry_over.py`, and to `RELEASED` there with an empty row (`()`), since no release has shipped it yet. The release fills the row ([releasing.md](releasing.md#making-a-release)). CI builds the wheel, installs it alone in a clean environment, and loads every published set from it.
 
 ## A published set never changes
 
-A published set's values never change. Retuning publishes a new label, such as `v2`, and `v1` keeps its values. The loader enforces this: `Config.published` and `Config.from_parameter_set` load a set only when its values match the parameter fingerprint published for its label, so a config loaded through them always has the published values. A label set by hand proves nothing (see [Identity](#identity)). A change to the `Config()` defaults is a different matter: it comes in a minor release and is recorded in the changelog. Both rules are part of the stability promise ([Stability](behavior.md#stability)). How a set carries across a release that changes the `Config` payload itself, without changing its values, is a separate question, not decided yet ([below](#a-release-that-changes-the-config-payload)).
+A published set's values never change. Retuning publishes a new label, such as `v2`, and `v1` keeps its values. The loader enforces this: `Config.published` and `Config.from_parameter_set` load a set only when its values match the parameter fingerprint published for its label, so a config loaded through them always has the published values. A label set by hand proves nothing (see [Identity](#identity)). A change to the `Config()` defaults is a different matter: it comes in a minor release and is recorded in the changelog. Both rules are part of the stability promise ([Stability](behavior.md#stability)). A release that adds a `Config` field changes the set's fingerprint but none of its values: the set [carries over](#a-release-that-changes-the-config-payload) under the same label.
 
 ## Why `Config()` is not v1
 
@@ -80,7 +80,28 @@ The register entry cites the evaluation record by repository and path.
 
 ## Change caps
 
-The planned rule gives each parameter a stated limit on how far it may move in one retune, and a helper checks a candidate config against the current one. Neither the limits nor the helper is written yet. They will be added in a later change for issue #48.
+Each parameter has a cap on how far it may move in one retune, measured from the current published set. The two version labels have none.
+
+| Fields | Cap | Reason |
+| --- | --- | --- |
+| `k_min`, `k_max` | 20% of the current value | A match's rating step scales with K, so no step grows or shrinks by more than about a fifth from K alone. v1 set K about 10% below the defaults. |
+| `win_calibration_by_scoring`, each value | 20% | Moves no win probability by more than 5 percentage points, whatever the rating gap. |
+| `rd_min`, `rd_max`, `new_player_rd`, `external_seed_rd`, `category_seed_rd`, `rd_shrink_per_match`, `rd_growth_per_day` | 20% | They set K through RD, so they get K's cap. |
+| `game_length_weights`, each value, `game_count_bonus`, `max_information_multiplier` | 20% | They scale a match's weight, and so its step, as K does. |
+| `win_weight` | 0.10, absolute | Its value is 0, so a relative cap would never let it move. At 0.10 a match's performance moves by at most 0.10. |
+| Every other field | no move | A declared policy, the meaning of a rating gap (`scale_by_scoring`), or a label. A retune's accuracy gate is no evidence for these. A change to one is its own decision. |
+
+A move of exactly the cap is allowed. In a mapping field, each value has its own cap, and no key is added or removed. A 20% cap on a value of 0 allows no move.
+
+`scripts/check_parameter_caps.py` checks a candidate against the current set. Each argument is a published label or a JSON file with a `parameters` object:
+
+```bash
+python scripts/check_parameter_caps.py v1 candidate.json
+```
+
+It prints one line per problem and exits with 1, or exits with 0 when every move is within its cap. `tests/test_check_parameter_caps.py` checks each published set against the one before it.
+
+A move past a cap is published only when maintainers approve it and the set's register entry records the move, the evidence, and the reason. The pull request that publishes it lists the move in `APPROVED_MOVES` in that test.
 
 ## Schedule
 
@@ -88,6 +109,66 @@ Early on, parameters are retuned at data milestones, such as 5,000, 10,000, and 
 
 ## A release that changes the `Config` payload
 
-Adding, removing, or renaming a `Config` field changes every parameter fingerprint, the published ones included. Changing how `to_dict()` writes a value changes every fingerprint whose values it touches. A published file whose fingerprint changes then fails to load with `ConfigError` (which check fails depends on what changed), and the tests that pin each published set fail. Updating the file alone does not help: the engine's table of published sets (`_PUBLISHED_PARAMETER_SETS`) still holds the old fingerprint. That is intended: a fingerprint must name exactly the values behind a rating.
+Adding, removing, or renaming a `Config` field changes every parameter fingerprint, the published ones included. Changing how `to_dict()` writes a value changes every fingerprint whose values it touches. A published file then fails to load until the set is carried over or retired.
 
-No such change has been made since v1 was added. How a published set carries across one (rewritten under the same label, or replaced by a new label) is not decided yet. It will be settled with the rest of issue #48, before any release that changes the payload.
+### The carry-over rule
+
+1. **When a set carries over.** A release may add a `Config` field only with a default that leaves every output unchanged: for the same input, every rating, RD, K, prediction, evaluation, calibration fit, and label is the same as without the field. Only the config itself and its fingerprints differ.
+2. **What happens to the set.** Each published set keeps its label. Its file gains the new field at that default, no other value changes, and its new parameter fingerprint is recorded. The earlier fingerprint stays on record for good, in PARAMETERS.md and in the engine's table.
+3. **What it means for ratings.** Every fingerprint on record for a label names the same published values. A rating stored with an earlier one stays valid, and the carry-over needs no re-rate and no shift report.
+4. **What never carries over.** Removing or renaming a field, or changing how a value is written, needs a new major version. The old label is retired and never reused, and the values continue only under a new label with its own register entry. A field whose default would change an output is not added that way: add it with a default that changes nothing, then turn it on in a new set.
+
+What it means for a pin from release 1.0.0 once a later release has carried v1 over:
+
+| Pin | Meaning |
+| --- | --- |
+| A stored parameter fingerprint, `f9149f3c38a01efc` | Still names v1. Trust a stored label when its fingerprint is the set's current one or is on the set's "Earlier parameter fingerprints" line in PARAMETERS.md. |
+| A snapshot | Does not load, with `SnapshotError`. This is already so for any snapshot from another release under the default `Config.version`. A full replay rebuilds it. The carry-over does not change what that replay gives. |
+| A `v1.json` file from 1.0.0 | Does not load in the later release, with a `ConfigError` that says the fingerprint is an earlier one of the same set and names `Config.published("v1")`. It still loads in 1.0.0. |
+
+The engine keeps the earlier fingerprints in `_EARLIER_PARAMETER_FINGERPRINTS` in `src/open_engine/_config.py`. `tests/test_parameter_set_carry_over.py` checks the rule. From each packaged file it removes the added fields, step by step, and the rest must hash to each earlier fingerprint, back to the first one a release shipped. A set that no release has shipped yet has no earlier fingerprint.
+
+### Adding a `Config` field
+
+The pull request that adds the field carries every published set over. It changes no output: a change to one that is meant to happen goes in another pull request, before or after. In the steps, "old" is a fingerprint before the change and "new" is the one after it.
+
+1. In `src/open_engine/_config.py`, add the field at the end of `Config`, with a default that changes nothing. Add its name to the tuple for its kind (`_CONFIG_NUMBER_FIELDS`, `_CONFIG_WHOLE_FIELDS`, `_CONFIG_OPTIONAL_NUMBER_FIELDS`, `_CONFIG_BOOL_FIELDS`, or `_CONFIG_MAPPING_FIELDS`), and to `_CONFIG_DAY_FIELDS` too if it counts days. Put its range check in the `Config` check helper for its group, and name it in that helper's docstring. A field whose `to_dict()` form is not its own type also needs a conversion in `Config.from_dict`. A mapping keyed by an enum also goes in the loop of `Config._store_enum_mappings` and in `_CONFIG_ENUM_KEYS`. A mapping keyed by whole numbers needs its own store step, like `Config._store_game_lengths`, which handles `game_length_weights` alone. A type new to `Config` needs a case in `norm()`.
+2. In each `src/open_engine/params/v<N>.json`, add the field to `parameters` at its default, as `to_dict()` writes it. Keep the keys sorted. Change nothing else there yet.
+3. Get the new fingerprints. The first line is for `Config()`, and there is one more for each set:
+
+   ```bash
+   python -c "import json, pathlib; from open_engine import Config; print('Config()', Config().parameter_fingerprint()); [print(p.stem, Config.from_dict({**json.loads(p.read_text())['parameters'], 'version': 'x', 'params_version': None}).parameter_fingerprint()) for p in sorted(pathlib.Path('src/open_engine/params').glob('*.json'))]"
+   ```
+
+4. Write each set's new fingerprint in its file's `parameter_fingerprint` and in its pair in `_PUBLISHED_PARAMETER_SETS`.
+5. For each set, check whether the last release shipped the old fingerprint:
+
+   ```bash
+   git fetch --tags origin && git show "$(git describe --tags --abbrev=0 --match 'v*' origin/main):src/open_engine/_config.py" | grep '"<old>"'
+   ```
+
+   Go on only when the command shows no error.
+
+   - If it prints a line, a release shipped the old fingerprint. Add `("v<N>", "<old>", ("<field>",))` at the end of `_EARLIER_PARAMETER_FINGERPRINTS`. If `RELEASED` in `tests/test_parameter_set_carry_over.py` does not list the old fingerprint, add it at the end of the set's row.
+   - If it prints nothing, no release shipped it. Add no entry. Add the field's name to the set's last entry, or do nothing more here when the set has no entry.
+
+   Fields added in one pull request go in one entry, such as `("<field>", "<other field>")`.
+6. In [PARAMETERS.md](../PARAMETERS.md), for each set, put the new fingerprint in the "File:" line and under "Fingerprints", with the new one for `Config()`. Add the old one at the end of the "Earlier parameter fingerprints, oldest first:" line, in backticks. Entries are separated by a comma and a space, and the first replaces "none". Skip that line when step 5 added no entry.
+7. Replace the old fingerprints that pin the current values, for the sets and for `Config()`:
+   - `V1_FINGERPRINT` in `scripts/check_installed_wheel.py`.
+   - `V1_FINGERPRINT` in `tests/test_parameter_sets.py`, `tests/test_parameter_set_binding.py`, and `tests/test_published_parameter_sets.py`, and `DEFAULT_FINGERPRINT` in the first.
+   - The asserted fingerprints in `tests/test_parameter_identity.py`, `tests/test_verified_reliability_cap.py`, and `tests/test_check_installed_wheel.py`.
+   - The example under [The loader](#the-loader) on this page, and step 4 of "Making a release" in [releasing.md](releasing.md).
+8. Leave the fingerprints that are history: `_EARLIER_PARAMETER_FINGERPRINTS`, `RELEASED`, `CHANGELOG.md` entries already there, `docs/plans/`, the table of pins from 1.0.0 above, and in PARAMETERS.md the "Earlier parameter fingerprints" lines and the evaluation's fingerprints. Leave the inputs of the tests that reject a malformed fingerprint too. `git grep <old>` then finds only these.
+9. Add the field to its kind's list in `tests/test_config_checks.py`, and to `CAPS` in `scripts/check_parameter_caps.py` (`None` for no move). A field with a cap also goes in the table under [Change caps](#change-caps). Give the field a value in `_other_value` in `tests/test_parameter_identity.py` when its default is not a bool, an int, or a float (`None` and every mapping included), or when a small step from the default breaks its range. An optional number field also needs one in `OPTIONAL_VALUES` in `tests/test_plain_numbers.py`. A mapping field also goes in `MAPPING_FIELDS` in `tests/test_config_immutable.py`.
+10. Run `python tests/test_api_surface.py` to record the new signature in `tests/api_surface.txt`.
+11. Replace the pins that hash the whole `Config` payload or hold its `fingerprint()`. Most also change in every release, with `Config.version`. Run the suite: each failing test prints the new value of the first pin it finds wrong. Take it only for the pins below, since any other failure is a real one, and repeat until they pass.
+   - `Config.fingerprint()` pins: `tests/test_config_checks.py`, `tests/test_config_checks_review.py`, `tests/test_config_checks_review2.py`, `tests/test_config_float_override.py`, `tests/test_config_immutable.py`, `tests/test_exact_input_plain_unchanged.py`, `tests/test_float_summation.py`, `tests/test_int_config_overflow.py`, `tests/test_plain_numbers.py`, and `PIN_FINGERPRINT` in `tests/test_config_rebuilt_at_entry.py`.
+   - Digests of a snapshot, which holds the fingerprints: `SNAPSHOT_SHA` in `tests/test_exact_input_plain_unchanged.py`, and `PIN_REPLAY_SHA` and `PIN_MID_SHA` in `tests/test_config_rebuilt_at_entry.py`.
+   - Digests of `to_dict()` in `tests/test_refactor_parity.py`: "valid default" and "valid ints" in `CONFIG_EXPECTED`, and "plain" in `FROM_DICT_EXPECTED`.
+12. Add the field to the parameter table in [model.md](model.md#parameters) and its range to [Config validation](behavior.md#config-validation). Add a changelog entry that names the field, its default, and the old and new parameter fingerprint of `Config()` and of each set.
+13. Add a test that the default gives the same behavior as the engine without the field. Then run the whole suite. `OUTPUTS` in `tests/test_parameter_set_carry_over.py` must pass as it is: if a digest there moved, the default changes an output, and the field breaks rule 1.
+
+`OUTPUTS` holds digests of the engine's outputs for `Config()` and each published set on a synthetic ledger. It can miss an effect that ledger does not reach, which is why step 13 asks for the field's own test.
+
+If a later release changes the `Config()` default of a field added this way, the published sets keep the value they have. Record that value in `EARLIER_DEFAULTS` in the same test file.
