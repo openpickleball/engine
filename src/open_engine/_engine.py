@@ -1499,22 +1499,8 @@ class RatingEngine:
         if as_of is None and state.last_played is not None:
             reference = max(reference, state.last_played)
         connectivity = self._connectivity_of(player_id, rating_format, reference)
-        earned = _reliability(state, cfg, reference)
-        cap = cfg.connectivity_reliability_cap
-        if cap is not None and not connectivity.connected:
-            # The cap as displayed, 1 place, never above the cap itself.
-            shown = round(float(cap), _RELIABILITY_PLACES)
-            if shown > cap:
-                shown = round(shown - _RELIABILITY_STEP, _RELIABILITY_PLACES)
-            earned = min(earned, shown)
-
+        earned, shown = self._shown_reliability(player_id, rating_format, state, reference)
         imported = _imported_reliability(state, cfg, reference, earned)
-        shown = earned
-        if state.verified_matches_played < cfg.established_min_verified_matches:
-            # Below the verified minimum, reliability stays below the
-            # established threshold (issue #164). imported and established
-            # use the value before this cap.
-            shown = min(shown, _shown_below(cfg.established_reliability_threshold))
 
         return PlayerSummary(
             player_id=player.id,
@@ -1543,6 +1529,36 @@ class RatingEngine:
             params_version=cfg.params_version,
             parameter_fingerprint=cfg.parameter_fingerprint(),
         )
+
+    def _shown_reliability(
+        self, player_id: str, rating_format: RatingFormat, state: RatingState, reference: date
+    ) -> tuple[float, float]:
+        """
+        A state's reliability before and after the verified match cap, at reference.
+
+        state is the player's own state in the format. The first value has
+        the connectivity cap; player_summary's imported_reliability and
+        established use it. The second is PlayerSummary.reliability.
+        Connectivity is measured only when connectivity_reliability_cap is set.
+        """
+        cfg = self.cfg
+        earned = _reliability(state, cfg, reference)
+        cap = cfg.connectivity_reliability_cap
+        if (
+            cap is not None
+            and not self._connectivity_of(player_id, rating_format, reference).connected
+        ):
+            # The cap as displayed, 1 place, never above the cap itself.
+            limit = round(float(cap), _RELIABILITY_PLACES)
+            if limit > cap:
+                limit = round(limit - _RELIABILITY_STEP, _RELIABILITY_PLACES)
+            earned = min(earned, limit)
+        shown = earned
+        if state.verified_matches_played < cfg.established_min_verified_matches:
+            # Below the verified minimum, reliability stays below the
+            # established threshold (issue #164).
+            shown = min(shown, _shown_below(cfg.established_reliability_threshold))
+        return earned, shown
 
     def _connectivity_of(
         self, player_id: str, rating_format: RatingFormat, reference: date
