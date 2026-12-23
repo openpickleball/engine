@@ -79,10 +79,12 @@ def _capped(p: float, points_to: int, win_by: int, cap: int) -> float:
     # reach[(a, b)]: probability of passing through the live state (a, b).
     reach = {(0, 0): 1.0}
     total = 0.0
-    for s in range(2 * cap):
-        for a in range(max(0, s - cap), min(s, cap) + 1):
-            b = s - a
-            prob = reach.pop((a, b), 0.0)
+    while reach:
+        # Every live state here has the same number of points played. Only the
+        # states reached are visited, not every score up to the cap: past
+        # points_to few are live, and their probability soon underflows to 0.
+        for a, b in sorted(reach):
+            prob = reach.pop((a, b))
             if prob == 0.0:
                 continue
             for da, db, pr in ((1, 0, p), (0, 1, q)):
