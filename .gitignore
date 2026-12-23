@@ -36,4 +36,3 @@ dist/
 
 # Local tooling
 .superpowers/
-/uv.lock

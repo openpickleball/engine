@@ -1,10 +1,14 @@
 # Weekly dependency updates. Minor and patch bumps are grouped into one PR.
 version: 2
 updates:
-  - package-ecosystem: pip
+  # uv, not pip: the pip updater changes pyproject.toml but not uv.lock, which fails CI.
+  - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
+    # Also update packages that only other packages need.
+    allow:
+      - dependency-type: all
     groups:
       minor-and-patch:
         update-types: [minor, patch]
