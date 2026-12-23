@@ -38,7 +38,7 @@ The engine is the reference implementation. Its outputs are not OPEN ratings, an
 - Python 3.11 or later (`requires-python = ">=3.11"`, ruff `target-version = "py311"`). CI tests 3.11, 3.12, and 3.13, so do not use syntax or standard library features newer than 3.11. The public string enums subclass a private `_StrEnum` (a `StrEnum`), so `str()` and f-strings give the value. Modules use `from __future__ import annotations`.
 - No runtime dependencies (`dependencies = []`). Keep it that way: the standard library only.
 - Build backend hatchling. The version is read from `__version__` in `src/open_engine/_version.py`. The package ships `py.typed`.
-- Dev tools: pytest, ruff (lint rules `E`, `F`, `W`, `I`, `B`, `UP`, `S`, line length 100), mypy in strict mode, build, twine. `S101` and `S311` are ignored in `tests/` only. Suppress any other `S` finding on its own line, with `# noqa: S### - reason`.
+- Dev tools: pytest, ruff (lint rules `E`, `F`, `W`, `I`, `B`, `UP`, `S`, line length 100), mypy in strict mode, build, twine. `S101` and `S311` are ignored in `tests/` only. Fix any other `S` finding, or suppress it on its own line with `# noqa: S### - reason`.
 
 ## Engine rules
 
