@@ -7,7 +7,7 @@ The workflow uses Trusted Publishing. TestPyPI and PyPI each trust a short-lived
 ## What the workflow does
 
 1. `gate` reruns `test.yml` on the tagged commit: lint, type check, and tests on every supported Python version, plus the package build check. It does not run the vulnerability audit (`audit.yml`) or the secret scan (`secrets.yml`), which run on the push to `main`.
-2. `build` checks that the tagged commit is on `main`. It installs `build`, `hatchling`, and `twine` from the hash-pinned lock in `.github/requirements/release.txt` and builds the sdist and wheel once. Then it runs `scripts/check_sdist.py`, `scripts/check_wheel.py` (which fails unless the wheel holds only the `open_engine` modules and parameter set files and one complete dist-info directory), `scripts/check_installed_wheel.py` (run with the Python of a clean virtual environment that has only the built wheel installed, which fails unless every published parameter set loads from it), and `scripts/check_release.py`, which fails unless the tag is exactly `v` plus the version in both file names and `dist/` holds nothing else. It runs `twine check --strict` and uploads `dist/` as an artifact.
+2. `build` checks that the tagged commit is on `main`, and that no published GitHub release exists for the tag yet. It fails if there is one, or if it cannot list the releases. It installs `build`, `hatchling`, and `twine` from the hash-pinned lock in `.github/requirements/release.txt` and builds the sdist and wheel once. Then it runs `scripts/check_sdist.py`, `scripts/check_wheel.py` (which fails unless the wheel holds only the `open_engine` modules and parameter set files and one complete dist-info directory), `scripts/check_installed_wheel.py` (run with the Python of a clean virtual environment that has only the built wheel installed, which fails unless every published parameter set loads from it), and `scripts/check_release.py`, which fails unless the tag is exactly `v` plus the version in both file names and `dist/` holds nothing else. It runs `twine check --strict` and uploads `dist/` as an artifact.
 3. `publish-testpypi` runs in the `testpypi` environment. It downloads that artifact and publishes it to TestPyPI.
 4. `publish-pypi` runs in the `pypi` environment, only after `publish-testpypi` succeeds. It downloads the same artifact and publishes it to PyPI.
 5. `github-release` runs only after `publish-pypi` succeeds, and needs no approval of its own. It downloads the same artifact and signs a provenance statement for the wheel and one for the sdist. Each statement is saved as a bundle named after its file, with `.sigstore.json` added. The job then runs the check in "Verifying a release" on both files, and stops if either one fails. Last, it creates the GitHub release for the tag with four files: the wheel, the sdist, and their two bundles. The files are uploaded to a draft, which is published once they are all there. Nothing is added after that.
@@ -34,7 +34,7 @@ A repository admin does this by hand. Steps 1 to 4 come before the first tag is 
    - Environment name: `pypi`
 
    Do this before pushing the first tag that should reach PyPI. Without it, `publish-pypi` fails after TestPyPI has already taken the version. If that happens, register the publisher on pypi.org and, within 30 days of the run, use "Re-run failed jobs" on it, not "Re-run all jobs": TestPyPI rejects a second upload of the same version.
-5. **Turn on immutable releases.** In the repository settings, on the General page, find the "Releases" section and select "Enable release immutability". It is not on yet. It covers only releases published after it is turned on. The files and the tag of such a release can no longer be changed. The release workflow works with it on or off.
+5. **Turn on immutable releases.** In the repository settings, on the General page, find the "Releases" section and select "Enable release immutability". It covers only releases published after it is turned on. The files and the tag of such a release can no longer be changed. The release workflow works with it on or off.
 
 The first successful publish to each index turns its pending publisher into a normal one and creates the project there.
 
@@ -59,6 +59,8 @@ GitHub runs the `release.yml` from the tagged commit. Someone who can push a tag
    ```
 
    If you tag a local commit instead (for example after pushing straight to `main`), push `main` first. A tag on a commit that is not yet on `main` fails the `main` check.
+
+   Push the tag with git, as above. Do not make it by publishing a release in the GitHub UI: that also starts the workflow, and `build` stops when a release already exists for the tag. Nothing has been published to TestPyPI or PyPI at that point. To recover, delete that release, keep its tag, and use "Re-run failed jobs" on the run. If the release was published with immutable releases on, its tag name cannot be used for a release again, even after you delete it, so ship the next version instead.
 3. Watch the Release run. The `testpypi` approval request appears only after `build` succeeds. Before approving, check that the commit SHA of the run is the merged release commit on `main`.
 4. Check the project page at https://test.pypi.org/p/openpickleball-engine, then install the release from TestPyPI in a clean virtual environment outside the checkout and load a published parameter set. The package has no dependencies, so TestPyPI alone is enough:
 
@@ -71,7 +73,11 @@ GitHub runs the `release.yml` from the tagged commit. Someone who can push a tag
 6. Check the project page at https://pypi.org/p/openpickleball-engine, then run the same check against PyPI: the same command without `-i https://test.pypi.org/simple/`.
 7. Wait for `github-release` to finish. It creates the GitHub release, so do not create one by hand or attach files to it. Check that the release on the [Releases page](https://github.com/openpickleball/engine/releases) has the wheel, the sdist, and a `.sigstore.json` file for each, then run the commands in "Verifying a release". GitHub also lists two source code archives, which it makes itself and which have no bundle. A dev release or a release candidate is marked as a pre-release. The notes are short, and the title and notes can still be edited after publishing, with immutable releases on too.
 
-   If the job fails, PyPI already has the version, so do not tag again. Look at the Releases page first. If the release is published there with all four files, it is done. If a draft for the version is left over, delete it. Then use "Re-run failed jobs" on the run, not "Re-run all jobs".
+   If the job fails, PyPI already has the version, so do not tag again. Look at the Releases page first. If the release is published there with all four files, it is done. If a draft for the version is left over, delete it. Then use "Re-run failed jobs" on the run, not "Re-run all jobs". That works within 30 days of the run.
+
+   If someone published a release for the tag by hand after `build` ran, the job fails because that release exists. Delete it, keep its tag, and use "Re-run failed jobs". If it was published with immutable releases on, its tag name cannot be used again, so this version stays without a release from the workflow.
+
+   A rerun uses the `release.yml` of the tagged commit. If the job itself has a bug, rerunning cannot fix it. Fix the workflow, ship the next version, and leave this one without a GitHub release.
 
 A version can be uploaded only once. If a publish fails after the upload, or the build was wrong, bump to the next version and tag again: the next dev number for a dev release (`0.3.0.dev2`), the next candidate number for a release candidate (`1.0.0rc3`), or the next patch version for a final release (`0.3.1`). Do not move an existing tag.
 
@@ -106,6 +112,8 @@ With `--bundle`, the check reads the provenance from the file you downloaded and
 When a file verifies, a terminal shows `Verification succeeded!` and the command exits with code 0. In a script it can print nothing, so check the exit code. When a file was changed, or came from another repository, workflow, or tag, the command prints a line that starts with `Error:` and exits with a code other than 0. Do not install a file that fails.
 
 The workflow uploads the same wheel and sdist to PyPI. To check a file downloaded from PyPI, run the same command on it with the bundle from the GitHub release.
+
+The command checks the repository, the workflow, and the tag. To check the commit too, add `--source-digest <commit SHA>` with the full SHA of the commit you expect. The command then fails if the file was built from any other commit.
 
 "Which control does what" says what provenance does not show.
 
