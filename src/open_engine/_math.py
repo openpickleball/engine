@@ -72,7 +72,9 @@ _RELIABILITY_PLACES = 1
 _RELIABILITY_STEP = 0.1
 
 # The match RatingEngine.reliability_path assumes: league, best of 3 that
-# went to three games, to 11 when the config accepts a game to 11.
+# went to three games, to 11 when the config accepts a game to 11. Issue #197
+# sets it, as a common verified match. It is a declared choice, not a
+# calibrated one, and it changes no rating.
 _ASSUMED_MATCH_TYPE = MatchType.LEAGUE
 _ASSUMED_BEST_OF = 3
 _ASSUMED_GAMES = 3

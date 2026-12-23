@@ -625,11 +625,14 @@ class ReliabilityPath:
     """
     What would raise a player's reliability to a target, in one format.
 
-    Each count is an estimate: the fewest matches like assumed_match after
-    which PlayerSummary.reliability, at the same reference date, is at least
-    target. It is 0 when the player is already there, and None when no count
-    up to 1,000 gets there. Real matches have other weights and dates, and
-    RD grows while a player is inactive, so a real count can differ.
+    Each count is an estimate: the fewest matches like assumed_match that,
+    recorded on top of the stored state, bring PlayerSummary.reliability at
+    the same reference date to at least target. With a reference date before
+    a match the state already reflects, a replay that puts those matches in
+    date order can need more or fewer. It is 0 when the player is already
+    there, and None when no count up to 1,000 gets there. Real matches have
+    other weights and dates, and RD grows while a player is inactive, so a
+    real count can differ.
 
     With new contacts, every other player in every match is a new contact.
     With the same contacts, the first match adds the fewest new contacts it
