@@ -46,6 +46,8 @@ dev = [
 # tests/test_build_requirements.py checks that it repeats [build-system].
 [dependency-groups]
 build = ["hatchling>=1.33.0", "editables"]
+# Only for scripts/audit_dependencies.py. The audit workflow installs this group alone.
+audit = ["pip-audit>=2.10.1"]
 
 [tool.hatch.version]
 path = "src/open_engine/_version.py"
