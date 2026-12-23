@@ -64,7 +64,7 @@ A move past a cap is published only when maintainers approve it and the set's re
 
 ## Acceptance criteria
 
-1. `docs/parameters.md` states the carry-over rule, what it means for a stored fingerprint, a snapshot, and a parameter set file from 1.0.0, and the steps for a pull request that adds a field. No doc still says the question is undecided.
+1. `docs/parameters.md` states the carry-over rule, what it means for a stored fingerprint, a snapshot, and a parameter set file from 1.0.0, and the steps for a pull request that adds a field. No doc under `docs/`, and not the README, still says the question is undecided. `CLAUDE.md` does until the maintainer approves its edit: this run may not change that file on its own, so the pull request gives the proposed wording.
 2. A test enforces the rule on the packaged sets, and is shown to fail for each forbidden change.
 3. The rule, the tests, and the steps work for a real new field. Proved by a trial in a scratch copy that adds an off-by-default field by the documented steps; the full suite then passes with only the documented edits.
 4. A 1.0.0 parameter set file in a release that carried the set over raises a `ConfigError` that says what to do.
@@ -76,7 +76,7 @@ A move past a cap is published only when maintainers approve it and the set's re
 - `src/open_engine/_config.py`: the table, the message, and the `Config` and `parameter_fingerprint` docstrings where the rule makes them incomplete.
 - `tests/test_parameter_set_carry_over.py`, `tests/test_check_parameter_caps.py` (new), `tests/test_parameter_sets.py`.
 - `scripts/check_parameter_caps.py` (new).
-- `docs/parameters.md`, `docs/behavior.md` (Stability, Config validation, the production requirements), `docs/model.md`, `docs/releasing.md` (add the released fingerprint to the test), `PARAMETERS.md` (the retune rule and an earlier fingerprints line for v1: none yet), `README.md`, `CHANGELOG.md`, `CLAUDE.md`.
+- `docs/parameters.md`, `docs/behavior.md` (Stability, Config validation, the production requirements), `docs/model.md`, `docs/releasing.md` (add the released fingerprint to the test), `PARAMETERS.md` (the retune rule and an earlier fingerprints line for v1: none yet), `README.md`, `CHANGELOG.md`.
 
 ## Order of work
 
@@ -94,7 +94,7 @@ A move past a cap is published only when maintainers approve it and the set's re
 
 ## Proof
 
-- Criterion 1: read, plus `grep -rn "not decided" docs README.md CLAUDE.md`, which must find nothing about carry-over.
+- Criterion 1: read, plus `grep -rn "not decided" docs README.md`, which must find nothing about carry-over.
 - Criteria 2 and 4: `tests/test_parameter_set_carry_over.py`.
 - Criterion 3: the trial's diff and its full suite output.
 - Criterion 5: `tests/test_check_parameter_caps.py`, and the script run on v1 against v1, a small move, and a large move.
