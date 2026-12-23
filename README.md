@@ -47,6 +47,8 @@ pip install openpickleball-engine
 
 To reproduce a result, such as an evaluation, pin the exact version (`openpickleball-engine==1.0.0`). The package's outputs are not OPEN ratings.
 
+GitHub releases after 1.0.0 come with signed provenance, which shows the commit and workflow each file was built from. [Verifying a release](https://github.com/openpickleball/engine/blob/main/docs/releasing.md#verifying-a-release) has the commands to check it.
+
 ## Setup and tests
 
 To work on the engine, install it from a local checkout:
