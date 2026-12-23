@@ -631,8 +631,8 @@ class ReplayInfo:
     definition order (0.0 where nothing counted). Building a ReplayInfo
     copies the mapping given: a key may be a RatingFormat or its str
     value, a missing format gets 0.0, and a value that is not a mapping,
-    an unknown key, or a format given twice raises SnapshotError (a
-    ReplayInfo is built only by replay and by snapshot loading). Updates
+    an unknown key, or a format given twice raises SnapshotError (the
+    engine builds one only in a replay and in snapshot loading). Updates
     are added in ledger order, and a resume continues from the checkpoint's total, so
     a resume gives the same floats as a full replay. Live updates after
     the replay do not change it. The backend can add team_size *
