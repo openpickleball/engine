@@ -43,7 +43,7 @@ dev = [
 
 # Not published. CI installs these from uv.lock to build the editable install
 # without an isolated environment, which would fetch an unlocked hatchling.
-# Keep the hatchling floor the same as in [build-system].
+# tests/test_build_requirements.py checks that it repeats [build-system].
 [dependency-groups]
 build = ["hatchling>=1.33.0", "editables"]
 

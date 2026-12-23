@@ -19,6 +19,7 @@ Domain skills: none apply (no Django, UI, API, data, authentication, payments, o
 - `.gitignore`: stop ignoring `/uv.lock`.
 - `pyproject.toml`: a `build` dependency group with `hatchling>=1.33.0` (the floor in `[build-system]`) and `editables`. A dependency group is not published in the package's metadata. The `dev` extra and every published range stay as they are.
 - `uv.lock`: new, from `uv lock`.
+- `tests/test_build_requirements.py`: new. It checks that every `[build-system]` requirement appears unchanged in the `build` group.
 - `.github/workflows/test.yml`: the `lint` and `test` jobs. The `package` job does not change.
 - `.github/dependabot.yml`: the `/` entry moves from `pip` to `uv`.
 - `README.md`: "Setup and tests" says how to install from the lock and update it.
@@ -37,12 +38,12 @@ Domain skills: none apply (no Django, UI, API, data, authentication, payments, o
 - The release gate: `release.yml` calls `test.yml` with `contents: read`, which is all these steps need. `--locked` would block a release if a version bump made the lock stale. The version is dynamic and the lock does not record it, so it does not.
 - A cache could carry files from one run to the release gate, so caching is off. The install takes seconds.
 - Dependabot does not update the uv `version` in the workflow. It is changed by hand.
-- Not done: no `CHANGELOG.md` entry, since nothing the package ships changes. No `CLAUDE.md` edit, since its commands stay true and the issue allows the contributing docs instead. No test that parses the workflows, since Scorecard checks them and `--locked` checks the lock.
+- Not done: no `CHANGELOG.md` entry, since nothing the package ships changes. No `CLAUDE.md` edit, since its commands stay true and the issue allows the contributing docs instead. No test that parses the workflows, since Scorecard checks them. `--locked` checks the lock, except for `[build-system]`, which `uv.lock` does not record. The new test covers that gap.
 
 ## Proof
 
 - Criterion 1: `grep -rn "pip install" .github/workflows`.
-- Criterion 2: raise a range in a scratch copy of `pyproject.toml` and run the CI install command. It must exit nonzero.
+- Criterion 2: raise a range in a scratch copy of `pyproject.toml` and run the CI install command. It must exit nonzero. Raise the `hatchling` floor in `[build-system]` alone and run `tests/test_build_requirements.py`. It must fail, and pass again once the file is restored.
 - Criterion 3: run the CI install command on each Python version, then the test suite. Change `__version__` in a scratch copy and run `uv lock --check`. It must pass.
 - Criteria 4 and 5: read the files. The first Dependabot run after merge confirms 4.
 - Criterion 6: the pull request's checks, and `actionlint` on both workflows.
