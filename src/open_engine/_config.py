@@ -203,7 +203,9 @@ class Config:
     values alone: it leaves out version and params_version, so it survives a
     release that changes no parameter value, though not one that adds,
     removes, or renames a field or changes how a value is written in the
-    payload. to_dict() and from_dict() store and load a config.
+    payload. A published set can so have more than one fingerprint on record
+    (docs/parameters.md, "A release that changes the Config payload").
+    to_dict() and from_dict() store and load a config.
 
     Every field is checked when the config is built, and any failure
     raises ConfigError. Mapping fields are stored as read-only copies, and
@@ -796,8 +798,9 @@ class Config:
         another package version or params_version give the same parameter
         fingerprint, and a change to any other field changes it. Adding,
         removing, or renaming a field, or changing how a value is written
-        in the payload, changes it for every config. 16 lowercase hex
-        characters, like fingerprint().
+        in the payload, changes it for every config. PARAMETERS.md lists the
+        earlier ones of each published set. 16 lowercase hex characters, like
+        fingerprint().
         """
         payload = self._payload()
         for name in _CONFIG_LABEL_FIELDS:
@@ -907,8 +910,9 @@ class Config:
                 exactly a dict, with a key not exactly a str, or holding a
                 label; a fingerprint not 16 lowercase hex characters; a label
                 not v<N>; a label this release does not publish; a fingerprint
-                not the published one; a from_dict() failure; and values that
-                do not hash to the fingerprint. See docs/behavior.md, "Config
+                not the published one (the message says so when it is an
+                earlier one of the same set); a from_dict() failure; and values
+                that do not hash to the fingerprint. See docs/behavior.md, "Config
                 validation".
         """
         # Exactly dict and exactly str keys, as in from_dict(), checked
@@ -971,9 +975,15 @@ class Config:
                 f" (it publishes {', '.join(name for name, _ in _PUBLISHED_PARAMETER_SETS)})"
             )
         if recorded != published:
+            advice = ""
+            if any((label, recorded) == entry[:2] for entry in _EARLIER_PARAMETER_FINGERPRINTS):
+                advice = (
+                    ". It is an earlier fingerprint of the same set, from before a release"
+                    f' added Config fields: load the set with Config.published("{label}")'
+                )
             raise ConfigError(
                 f"Parameter set {label} parameter_fingerprint {recorded!r} differs from"
-                f" the published {published!r}"
+                f" the published {published!r}{advice}"
             )
         cfg = cls.from_dict({**params, "version": __version__, "params_version": label})
         computed = cfg.parameter_fingerprint()
@@ -1055,6 +1065,15 @@ _FINGERPRINT_FORM = re.compile(r"[0-9a-f]{16}")
 # in one release. tests/test_parameter_set_binding.py checks that this
 # table and the packaged files match.
 _PUBLISHED_PARAMETER_SETS: tuple[tuple[str, str], ...] = (("v1", "f9149f3c38a01efc"),)
+# The fingerprints published sets had in earlier releases, as (label, earlier
+# parameter_fingerprint, names of the fields the change after it added),
+# oldest first. A release that adds a Config field carries each set over: the
+# pair above takes the new fingerprint, and the old one stays here for good.
+# Only released fingerprints go here, so a second field added before the same
+# release joins the last entry's names. docs/parameters.md, "A release that
+# changes the Config payload", has the rule and the steps, and
+# tests/test_parameter_set_carry_over.py checks them.
+_EARLIER_PARAMETER_FINGERPRINTS: tuple[tuple[str, str, tuple[str, ...]], ...] = ()
 
 _CONFIG_FIELD_NAMES = frozenset(f.name for f in fields(Config))
 

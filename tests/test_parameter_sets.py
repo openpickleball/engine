@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+import open_engine._config as config_module
 from open_engine import (
     Config,
     ConfigError,
@@ -142,14 +143,20 @@ def test_v1_parameters_equal_the_loaded_to_dict() -> None:
 # -- criterion 3: the file matches the evaluation's recorded fingerprint ---------
 
 
+def _without_added_fields(payload: dict[str, object]) -> dict[str, object]:
+    """payload without the fields added since v1 was published, which the old scheme never had."""
+    added = {n for _, _, names in config_module._EARLIER_PARAMETER_FINGERPRINTS for n in names}
+    return {name: value for name, value in payload.items() if name not in added}
+
+
 def test_v1_parameters_hash_to_the_evaluation_fingerprint() -> None:
-    payload = {**_parameters(_v1()), "version": "0.3.0.dev0"}
+    payload = {**_without_added_fields(_parameters(_v1())), "version": "0.3.0.dev0"}
     text = json.dumps(payload, sort_keys=True)
     assert hashlib.sha256(text.encode()).hexdigest()[:16] == "22b53a37587d6881"
 
 
 def test_default_old_scheme_fingerprint() -> None:
-    payload = Config(version="0.3.0.dev0").to_dict()
+    payload = _without_added_fields(Config(version="0.3.0.dev0").to_dict())
     del payload["params_version"]
     text = json.dumps(payload, sort_keys=True)
     assert hashlib.sha256(text.encode()).hexdigest()[:16] == "17f2981186edf96c"
@@ -389,10 +396,10 @@ def test_every_published_file_is_in_the_register() -> None:
     "text",
     [
         "## v10\n\nFile: `src/open_engine/params/v1.json`."
-        " Parameter fingerprint: `f9149f3c38a01efc`.\n",
+        f" Parameter fingerprint: `{V1_FINGERPRINT}`.\n",
         "### v1\n\nFile: `src/open_engine/params/v1.json`."
-        " Parameter fingerprint: `f9149f3c38a01efc`.\n",
-        "## v1\n\nParameter fingerprint: `1058623faf5d9367`, not `f9149f3c38a01efc`.\n",
+        f" Parameter fingerprint: `{V1_FINGERPRINT}`.\n",
+        f"## v1\n\nParameter fingerprint: `{DEFAULT_FINGERPRINT}`, not `{V1_FINGERPRINT}`.\n",
     ],
 )
 def test_the_register_check_needs_the_exact_heading_and_line(

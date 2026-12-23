@@ -8,6 +8,8 @@ Status: reference implementation. The engine's output is not an OPEN rating, and
 
 File: `src/open_engine/params/v1.json`. Parameter fingerprint: `f9149f3c38a01efc`.
 
+Earlier parameter fingerprints, oldest first: none.
+
 ### Reason
 
 v1 is the first set fitted on match data. The `Config()` defaults are uncalibrated placeholders. v1 declares a scale of 1.0 for side-out and for rally scoring, scales K by the fitted side-out scale (1.0 / 1.112), and fits the side-out win calibration, which the defaults leave at 1.0. It ships as a named set, not as the default (see "Default-change rule and result").
