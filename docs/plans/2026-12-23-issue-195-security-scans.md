@@ -13,7 +13,7 @@ CodeQL `extended` is already done (ticked in the issue), so it is not part of th
 1. `ruff check .` passes with `S` selected. `S101` and `S311` are ignored for `tests/**` only, each with a comment that says why. Every other finding is fixed or has its own `# noqa: S###` with a reason. `src/`, `scripts/`, and `examples/` have no ignore in the configuration, so the uses of `random` that `S311` knows, such as `random.random()` and `random.Random()`, are still reported in engine code. `S311` misses others, such as `random.shuffle()` and `random.gauss()`, so it does not prove that engine code is deterministic.
 2. CI fails on a known vulnerability in a locked dependency that is not in `.github/pip-audit-exceptions.toml`. Locked means every package in `uv.lock` (whatever its platform or Python marker) and in `.github/requirements/release.txt`.
 3. An exception needs an id, a package, a reason, and an expiry date. It covers its own package only, and the audit fails once the date has passed.
-4. A `gitleaks` job scans the full history on every pull request and every push to `main`, and fails when it could not scan all of it. Making it a required check is a ruleset change that Brad makes: this run may not. The check name to add is `gitleaks`.
+4. A `gitleaks` job scans the changes in the full history on every pull request and every push to `main`, and fails when it could not scan all of it. Making it a required check is a ruleset change that Brad makes: this run may not. The check name to add is `gitleaks`.
 5. The required check names (`sign-off`, `test (3.11)`, `test (3.12)`, `test (3.13)`, `pull-request / check`) and the release path do not change.
 
 ## Design
@@ -32,9 +32,11 @@ CodeQL `extended` is already done (ticked in the issue), so it is not part of th
 
 **gitleaks.** It is a Go binary, so it cannot come from `uv.lock`. The job downloads release 8.30.1 (the latest) and checks it against a sha256 written in the workflow: `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` for `gitleaks_8.30.1_linux_x64.tar.gz`, which matches the release's checksums file and GitHub's asset digest. That is as strong as a SHA-pinned action, and unlike the official action it needs no license key for an organization.
 
-`scripts/scan_secrets.sh` and `scripts/check_scan_secrets.sh` are ported from the backend, with their issue references written as `openpickleball/backend#N`. The first scans one revision's whole history, redacts findings, and fails when the scan was incomplete (gitleaks itself exits 0 when its `git log` fails). The second proves that on throwaway repositories, and runs in the job before the real scan.
+`scripts/scan_secrets.sh` and `scripts/check_scan_secrets.sh` are ported from the backend, with their issue references written as `openpickleball/backend#N`. The first scans the changes in one revision's whole history, redacts findings, and fails when the scan was incomplete (gitleaks itself exits 0 when its `git log` fails). The second proves that on throwaway repositories, and runs in the job before the real scan.
 
 The first script differs from the backend's in two ways. `git log -p` can leave content out while the scan still passes, so the script passes options that make it show the root commit, files git treats as binary or that a `.gitattributes` marks as such, and renamed files in full. It also ignores the user's and the system's git configuration, and replacement objects. And it prints the entries of a `.gitleaksignore` before the scan, so the log shows which findings were accepted. That file stays supported as the reviewed list of false positives, but none is added, since there are no findings to list.
+
+gitleaks matches only the text of the changes, so the scan finds no key in a commit message, an author name, or a tag, none in a UTF-16 file, and none under the paths gitleaks skips by default, such as images.
 
 **ruff.** Add `S` to `select`, and `[tool.ruff.lint.per-file-ignores]` with `"tests/**" = ["S101", "S311"]`. Outside those rules there are 11 findings, all in tests: `S301` (6, pickle round trips of objects or fixed bytes the test made), `S603` (4, subprocess calls with a fixed command), and `S102` (1, the README examples test). Each gets `# noqa: S### - reason` on its line.
 

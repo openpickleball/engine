@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scan the git history for committed secrets with gitleaks.
+# Scan the file changes in the git history for secrets with gitleaks.
 #
 # Ported from the backend's script (openpickleball/backend#103 and
 # openpickleball/backend#709).
@@ -20,14 +20,17 @@
 #   explicit --config (only the default rules) wins over GITLEAKS_CONFIG and
 #   over a repository .gitleaks.toml. gitleaks still skips its default
 #   allowlisted paths, such as images, so review secret-looking content there.
+# - gitleaks matches only the text of the changes. It finds no key in a commit
+#   message, an author name, or a tag, and none in a UTF-16 file, whose NUL
+#   bytes split the text.
 # - gitleaks also skips the findings listed in a .gitleaksignore in the
 #   repository root, the reviewed list of false positives. The script prints
 #   its entries before the scan, so the log shows what was skipped.
-# - --log-opts: the revision (HEAD) scans the checked-out commit's whole
-#   history, not every fetched branch, so a finding elsewhere fails only that
-#   branch. --remerge-diff adds what a merge commit changed by hand, such as
-#   a resolved conflict, which git log leaves out otherwise. A finding in a
-#   file that had a conflict prints its path with a b/ prefix.
+# - --log-opts: the revision (HEAD) scans the changes in the checked-out
+#   commit's whole history, not every fetched branch, so a finding elsewhere
+#   fails only that branch. --remerge-diff adds what a merge commit changed by
+#   hand, such as a resolved conflict, which git log leaves out otherwise. A
+#   finding in a file that had a conflict prints its path with a b/ prefix.
 # - The other --log-opts keep git from leaving content out of the log. --root
 #   shows the first commit, --text shows files git treats as binary or that a
 #   .gitattributes marks as such, and --no-renames shows a renamed file in
@@ -85,7 +88,8 @@ fi
 
 if [ -f .gitleaksignore ]; then
   echo "Findings with these fingerprints in .gitleaksignore are skipped:"
-  sed -E '/^[[:space:]]*(#|$)/d; s/^/  - /' .gitleaksignore
+  # awk ends every line with a newline, even a last one that has none.
+  awk '!/^[[:space:]]*(#|$)/ { print "  - " $0 }' .gitleaksignore
 fi
 
 tmp="$(mktemp -d)"
