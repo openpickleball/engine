@@ -1,5 +1,8 @@
 """
-Prequential evaluation and calibration: evaluate, fit_scale, fit_win_calibration.
+Prequential evaluation and calibration.
+
+It holds prequential_predictions, evaluate, group_win_predictions, fit_scale,
+and fit_win_calibration.
 
 Reference implementation: outputs are not OPEN ratings, and ratings are
 provisional (see "Status" in docs/behavior.md).
@@ -58,6 +61,17 @@ class PrequentialPrediction:
     # win_by both are math.nan; the point-share fields are unaffected.
     win_probability_raw: float  # before calibration
     win_probability: float  # calibrated with cfg
+
+
+@dataclass(frozen=True)
+class WinPredictionGroup:
+    """The predictions in one tenth of the chance to win, and how often they came true."""
+
+    lower: float  # the group holds lower <= chance < upper
+    upper: float  # the last group also holds a chance of 1.0
+    mean_predicted: float  # mean predicted chance to win, not rounded
+    win_rate: float  # share of these predictions whose team won, not rounded
+    count: int  # predictions in the group, at least 1
 
 
 PredictionMode = Literal["live", "scheduled"]
@@ -349,6 +363,92 @@ def evaluate(
     return _report_from_predictions(predictions, checked, scoring)[0]
 
 
+def group_win_predictions(
+    predictions: Iterable[tuple[float | None, bool]],
+) -> tuple[WinPredictionGroup, ...]:
+    """
+    Group predicted chances to win by tenths, with how often they came true.
+
+    The groups do not depend on the order of the predictions, and the means
+    are not rounded.
+
+    Args:
+        predictions: One (chance, won) tuple per match, any iterable, read
+            once into a list: a team's predicted chance to win, and whether
+            that same team won. A chance of None or NaN means none was
+            modeled, and the prediction is skipped after its checks.
+
+    Returns:
+        A WinPredictionGroup for each tenth with a prediction, lowest first.
+        Empty when no prediction has a modeled chance.
+
+    Raises:
+        EvaluationError: the first prediction, in the order given, that
+            breaks a rule. In order: it is exactly a tuple of two items, its
+            chance is None or exactly an int or a float, its chance is NaN
+            or from 0 to 1, and its result is exactly a bool.
+
+    See docs/behavior.md, "Grouped win predictions".
+    """
+    pairs: list[tuple[float, float]] = []
+    for index, pair in enumerate(list(predictions)):
+        checked = _checked_win_prediction(index, pair)
+        if checked is not None:
+            pairs.append(checked)
+    return tuple(WinPredictionGroup(*group) for group in _tenths(pairs))
+
+
+def _checked_win_prediction(index: int, pair: object) -> tuple[float, float] | None:
+    """
+    One group_win_predictions row after its checks, or None with no modeled chance.
+
+    The checks run in the order that group_win_predictions states.
+    """
+    where = f"predictions[{index}]"
+    if type(pair) is not tuple:
+        raise EvaluationError(
+            f"{where} must be a tuple of a chance and a result, not {_type_name(pair)}"
+        )
+    if len(pair) != 2:
+        raise EvaluationError(
+            f"{where} must be a tuple of a chance and a result, not a tuple of {len(pair)}"
+        )
+    chance, won = pair
+    if chance is not None and not _is_exact_number(chance):
+        raise EvaluationError(
+            f"the chance in {where} must be None, an int, or a float, not {_type_name(chance)}"
+        )
+    if type(chance) is float and math.isnan(chance):
+        chance = None
+    if chance is not None and not 0 <= chance <= 1:
+        raise EvaluationError(f"the chance in {where} must be from 0 to 1, or NaN")
+    if type(won) is not bool:
+        raise EvaluationError(f"the result in {where} must be a bool, not {_type_name(won)}")
+    return None if chance is None else (float(chance), float(won))
+
+
+def _tenths(pairs: list[tuple[float, float]]) -> list[tuple[float, float, float, float, int]]:
+    """
+    Partition (predicted, outcome) pairs, predicted from 0 to 1, into ten groups.
+
+    Each group with a pair, lowest first: its lower and upper edge, its
+    unrounded mean predicted and mean outcome, and its count.
+    """
+    groups: list[tuple[float, float, float, float, int]] = []
+    for index in range(10):
+        # Both edges are k / 10, so one group's upper edge is the same float as
+        # the next group's lower edge and every pair lands in exactly one group.
+        lower = index / 10
+        upper = (index + 1) / 10
+        members = [(p, o) for p, o in pairs if lower <= p < upper or (index == 9 and p == 1.0)]
+        if members:
+            count = len(members)
+            mean_predicted = math.fsum(p for p, _ in members) / count
+            mean_outcome = math.fsum(o for _, o in members) / count
+            groups.append((lower, upper, mean_predicted, mean_outcome, count))
+    return groups
+
+
 def _scored_pairs(
     predictions: list[PrequentialPrediction], cfg: Config
 ) -> list[tuple[float, float]]:
@@ -371,22 +471,6 @@ def _report_from_predictions(
     if not pairs:
         raise EvaluationError("No established matches to evaluate")
     errors = [actual - expected for expected, actual in pairs]
-    bins: list[tuple[float, float, float, int]] = []
-    for index in range(10):
-        # Both edges are k / 10, so one bin's upper edge is the same float as
-        # the next bin's lower edge and every pair lands in exactly one bin.
-        lower = index / 10
-        upper = (index + 1) / 10
-        members = [(e, a) for e, a in pairs if lower <= e < upper or (index == 9 and e == 1.0)]
-        if members:
-            bins.append(
-                (
-                    lower,
-                    round(math.fsum(e for e, _ in members) / len(members), 4),
-                    round(math.fsum(a for _, a in members) / len(members), 4),
-                    len(members),
-                )
-            )
     mse = math.fsum(e * e for e in errors) / len(errors)
     report = EvaluationReport(
         scoring=scoring,
@@ -395,7 +479,10 @@ def _report_from_predictions(
         mse=round(mse, 6),
         mae=round(math.fsum(abs(e) for e in errors) / len(errors), 6),
         bias=round(math.fsum(errors) / len(errors), 6),
-        calibration=tuple(bins),
+        calibration=tuple(
+            (lower, round(mean_expected, 4), round(mean_actual, 4), count)
+            for lower, _, mean_expected, mean_actual, count in _tenths(pairs)
+        ),
     )
     return report, mse
 

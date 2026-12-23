@@ -158,6 +158,8 @@ Evaluation and calibration:
 - `PrequentialPrediction`: one such prediction.
 - `evaluate`: scores prequential predictions of point share.
 - `EvaluationReport`: error and calibration bins from `evaluate`.
+- `group_win_predictions`: groups predicted chances to win by tenths and compares each group with how often those teams won.
+- `WinPredictionGroup`: one such group, with its edges, average predicted chance, actual win rate, and count.
 - `fit_scale`: fits the expectation scale for one scoring type.
 - `ScaleFit`: the result of `fit_scale`.
 - `fit_win_calibration`: fits the win probability calibration for one scoring type.
