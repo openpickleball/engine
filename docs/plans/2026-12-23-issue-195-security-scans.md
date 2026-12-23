@@ -10,7 +10,7 @@ CodeQL `extended` is already done (ticked in the issue), so it is not part of th
 
 ## Acceptance criteria
 
-1. `ruff check .` passes with `S` selected. `S101` and `S311` are ignored for `tests/**` only, each with a comment that says why. Every other finding is fixed or has its own `# noqa: S###` with a reason. `src/`, `scripts/`, and `examples/` have no ignore in the configuration, so a random generator in engine code is still reported.
+1. `ruff check .` passes with `S` selected. `S101` and `S311` are ignored for `tests/**` only, each with a comment that says why. Every other finding is fixed or has its own `# noqa: S###` with a reason. `src/`, `scripts/`, and `examples/` have no ignore in the configuration, so the uses of `random` that `S311` knows, such as `random.random()` and `random.Random()`, are still reported in engine code. `S311` misses others, such as `random.shuffle()` and `random.gauss()`, so it does not prove that engine code is deterministic.
 2. CI fails on a known vulnerability in a locked dependency that is not in `.github/pip-audit-exceptions.toml`. Locked means every package in `uv.lock` (whatever its platform or Python marker) and in `.github/requirements/release.txt`.
 3. An exception needs an id, a package, a reason, and an expiry date. It covers its own package only, and the audit fails once the date has passed.
 4. A `gitleaks` job scans the full history on every pull request and every push to `main`, and fails when it could not scan all of it. Making it a required check is a ruleset change that Brad makes: this run may not. The check name to add is `gitleaks`.
@@ -73,7 +73,7 @@ No changelog entry: nothing in the package's behavior, public API, or `Config` c
 
 ## Proof
 
-- Criterion 1: `ruff check .`; `ruff check src scripts examples --select S311` on a scratch file under `src/` that uses `random` still reports it.
+- Criterion 1: `ruff check .`; `ruff check src scripts examples --select S311` on a scratch file under `src/` that calls `random.random()` still reports it.
 - Criteria 2 and 3: `tests/test_audit_dependencies.py` covers each rule for exceptions (missing key, unknown key, wrong type, expired, expires today still valid, duplicate, unknown package), pins from both locks, markers not dropping a package, batches, refusals, alias matching, an exception not covering another package, a missing or skipped pin, and the exit status of `main` with pip-audit replaced by a stub.
 - Criterion 4: `check_scan_secrets.sh` passes on every case, including a key behind a `.gitattributes`, a NUL byte, a rename from a path gitleaks skips, a git configuration that leaves out the root commit, and a replaced commit.
 - Live drive: the real audit passes on the real locks. With a scratch copy of the repository whose lock holds a known vulnerable version (`jinja2` 2.10), it exits 1 and names the advisory; with a matching exception it passes; with an expired one it fails. The real gitleaks scan passes on this history and fails on a scratch clone with a made-up key. Break the detection both ways, not only the passing path.
