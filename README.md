@@ -75,6 +75,14 @@ ruff format .
 mypy src
 ```
 
+CI also checks every locked package for known vulnerabilities and scans the git history for secrets. To run the vulnerability check yourself, which needs the network:
+
+```bash
+uv run --isolated --locked --only-group audit --no-build python scripts/audit_dependencies.py
+```
+
+If it reports a package, update that package in the lock that holds it. When no fixed version exists, add an entry with a reason and an expiry date to [`.github/pip-audit-exceptions.toml`](https://github.com/openpickleball/engine/blob/main/.github/pip-audit-exceptions.toml).
+
 Build a wheel and source distribution:
 
 ```bash
