@@ -32,7 +32,9 @@ CodeQL `extended` is already done (ticked in the issue), so it is not part of th
 
 **gitleaks.** It is a Go binary, so it cannot come from `uv.lock`. The job downloads release 8.30.1 (the latest) and checks it against a sha256 written in the workflow: `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` for `gitleaks_8.30.1_linux_x64.tar.gz`, which matches the release's checksums file and GitHub's asset digest. That is as strong as a SHA-pinned action, and unlike the official action it needs no license key for an organization.
 
-`scripts/scan_secrets.sh` and `scripts/check_scan_secrets.sh` are ported from the backend, with their issue references written as `openpickleball/backend#N`. The first scans one revision's whole history, redacts findings, and fails when the scan was incomplete (gitleaks itself exits 0 when its `git log` fails). The second proves that on throwaway repositories, and runs in the job before the real scan. No `.gitleaksignore` is added, since there are no findings to list.
+`scripts/scan_secrets.sh` and `scripts/check_scan_secrets.sh` are ported from the backend, with their issue references written as `openpickleball/backend#N`. The first scans one revision's whole history, redacts findings, and fails when the scan was incomplete (gitleaks itself exits 0 when its `git log` fails). The second proves that on throwaway repositories, and runs in the job before the real scan.
+
+The first script differs from the backend's in two ways. `git log -p` can leave content out while the scan still passes, so the script passes options that make it show the root commit, files git treats as binary or that a `.gitattributes` marks as such, and renamed files in full. It also ignores the user's and the system's git configuration, and replacement objects. And it prints the entries of a `.gitleaksignore` before the scan, so the log shows which findings were accepted. That file stays supported as the reviewed list of false positives, but none is added, since there are no findings to list.
 
 **ruff.** Add `S` to `select`, and `[tool.ruff.lint.per-file-ignores]` with `"tests/**" = ["S101", "S311"]`. Outside those rules there are 11 findings, all in tests: `S301` (6, pickle round trips of objects or fixed bytes the test made), `S603` (4, subprocess calls with a fixed command), and `S102` (1, the README examples test). Each gets `# noqa: S### - reason` on its line.
 
@@ -73,7 +75,7 @@ No changelog entry: nothing in the package's behavior, public API, or `Config` c
 
 - Criterion 1: `ruff check .`; `ruff check src scripts examples --select S311` on a scratch file under `src/` that uses `random` still reports it.
 - Criteria 2 and 3: `tests/test_audit_dependencies.py` covers each rule for exceptions (missing key, unknown key, wrong type, expired, expires today still valid, duplicate, unknown package), pins from both locks, markers not dropping a package, batches, refusals, alias matching, an exception not covering another package, a missing or skipped pin, and the exit status of `main` with pip-audit replaced by a stub.
-- Criterion 4: `check_scan_secrets.sh` passes on every case.
+- Criterion 4: `check_scan_secrets.sh` passes on every case, including a key behind a `.gitattributes`, a NUL byte, a rename from a path gitleaks skips, a git configuration that leaves out the root commit, and a replaced commit.
 - Live drive: the real audit passes on the real locks. With a scratch copy of the repository whose lock holds a known vulnerable version (`jinja2` 2.10), it exits 1 and names the advisory; with a matching exception it passes; with an expired one it fails. The real gitleaks scan passes on this history and fails on a scratch clone with a made-up key. Break the detection both ways, not only the passing path.
 - Criterion 5: `git diff origin/main -- .github/workflows/test.yml .github/workflows/release.yml` is empty.
 
@@ -81,6 +83,7 @@ Measured on `main` at f81dda2:
 
 - `ruff check . --select S --ignore S101,S311`: the 11 findings above. `ruff check src scripts examples --select S`: none.
 - gitleaks 8.30.1 with the backend's `scan_secrets.sh` on `HEAD`: 343 commits scanned, no leaks.
+- The backend's script exits 0 on each of the five hidden keys named under criterion 4 in Proof. With the added options it exits 1.
 - pip-audit 2.10.1 (osv) on the 53 pins of `uv.lock` and the 34 pins of `release.txt`: no known vulnerabilities. Eleven packages differ in version between the two locks.
 - pip-audit with `jinja2==2.10` and `jinja2==3.1.6`, in one file or in two: exits 1 with "has duplicate requirements".
 - pip-audit on a package that does not exist: exits 0 with no vulnerabilities. So a package from outside PyPI would pass, which is why the script refuses one.
