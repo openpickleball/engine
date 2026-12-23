@@ -122,8 +122,8 @@ What it means for a pin from release 1.0.0 once a later release has carried v1 o
 
 | Pin | Meaning |
 | --- | --- |
-| A stored parameter fingerprint, `f9149f3c38a01efc` | Still names v1. Check a stored label and fingerprint against every fingerprint PARAMETERS.md lists for that label, not only the current one. |
-| A snapshot | Does not load, with `SnapshotError`. This is already so for any snapshot from another release under the default `Config.version`. A full replay rebuilds it and gives the same ratings, unless the changelog records another change that moves them. |
+| A stored parameter fingerprint, `f9149f3c38a01efc` | Still names v1. Trust a stored label when its fingerprint is the set's current one or is on the set's "Earlier parameter fingerprints" line in PARAMETERS.md. |
+| A snapshot | Does not load, with `SnapshotError`. This is already so for any snapshot from another release under the default `Config.version`. A full replay rebuilds it. The carry-over does not change what that replay gives. |
 | A `v1.json` file from 1.0.0 | Does not load in the later release, with a `ConfigError` that says the fingerprint is an earlier one of the same set and names `Config.published("v1")`. It still loads in 1.0.0. |
 
 The engine keeps the earlier fingerprints in `_EARLIER_PARAMETER_FINGERPRINTS` in `src/open_engine/_config.py`. `tests/test_parameter_set_carry_over.py` checks the rule. From each packaged file it removes the added fields, step by step, and the rest must hash to each earlier fingerprint, back to the first one published.
