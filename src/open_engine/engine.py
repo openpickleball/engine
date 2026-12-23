@@ -22,7 +22,8 @@ _model (Match, Player, the rating state, and the result records), _ledger
 (ledger order and the match ledger), _math (the rating math and reliability),
 _connectivity (network connectivity), _seeds (seed validation), _snapshot (the
 snapshot schema), _engine (RatingEngine, which records matches and takes and
-loads snapshots), _replay (replay and resume from a snapshot), and _evaluation
+loads snapshots), _replay (replay, replay with per-match updates, and resume
+from a snapshot), and _evaluation
 (prequential_predictions, evaluate, fit_scale, and fit_win_calibration). This
 module re-exports their public names, so `from open_engine.engine import X`
 keeps working. Import a private name from the module that defines it. The
@@ -80,13 +81,17 @@ from ._math import reliability as reliability
 from ._model import ExternalRatingSnapshot as ExternalRatingSnapshot
 from ._model import Match as Match
 from ._model import MatchResult as MatchResult
+from ._model import MatchUpdate as MatchUpdate
 from ._model import NetworkConnectivity as NetworkConnectivity
 from ._model import Player as Player
 from ._model import PlayerSummary as PlayerSummary
+from ._model import PlayerUpdate as PlayerUpdate
 from ._model import RatingState as RatingState
 from ._model import RejectionReason as RejectionReason
 from ._model import ReplayInfo as ReplayInfo
+from ._replay import ReplayWithUpdates as ReplayWithUpdates
 from ._replay import replay as replay
+from ._replay import replay_with_updates as replay_with_updates
 from ._snapshot import SNAPSHOT_VERSION as SNAPSHOT_VERSION
 from ._types import ALL_GAME_FORMATS as ALL_GAME_FORMATS
 from ._types import GameFormat as GameFormat

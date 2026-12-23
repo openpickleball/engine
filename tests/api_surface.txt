@@ -135,6 +135,17 @@ enum MatchType(_StrEnum)
     REC_VERIFIED = 'rec_verified'
     SELF_REPORTED = 'self_reported'
 
+dataclass MatchUpdate(object) init=True repr=True eq=True order=False unsafe_hash=False frozen=True
+    field match_id: str
+    field played_on: date
+    field rating_format: RatingFormat
+    field expected_a: float
+    field actual_a: float
+    field win_probability_a: float | None
+    field team_a: tuple[PlayerUpdate, ...]
+    field team_b: tuple[PlayerUpdate, ...]
+    __init__(self, match_id: str, played_on: date, rating_format: RatingFormat, expected_a: float, actual_a: float, win_probability_a: float | None, team_a: tuple[PlayerUpdate, ...], team_b: tuple[PlayerUpdate, ...]) -> None
+
 dataclass NetworkConnectivity(object) init=True repr=True eq=True order=False unsafe_hash=False frozen=True
     field pool_size: int
     field fringe_players: int
@@ -178,6 +189,15 @@ dataclass PlayerSummary(object) init=True repr=True eq=True order=False unsafe_h
     field params_version: str | None
     field parameter_fingerprint: str
     __init__(self, player_id: str, rating_format: RatingFormat, rating: float, reliability: float, imported_reliability: float | None, established: bool, rd: float, matches_played: int, last_played: date | None, initial_rating: float, initial_source: str, initial_source_reliability: float | None, initial_source_date: date | None, calculated_as_of: date | None, live_updates_since_recalculation: int, config_version: str, account_linked: bool, connectivity: NetworkConnectivity, params_version: str | None, parameter_fingerprint: str) -> None
+
+dataclass PlayerUpdate(object) init=True repr=True eq=True order=False unsafe_hash=False frozen=True
+    field player_id: str
+    field rating_before: float
+    field rating_after: float
+    field delta: float
+    field reliability_after: float
+    field frozen: bool
+    __init__(self, player_id: str, rating_before: float, rating_after: float, delta: float, reliability_after: float, frozen: bool) -> None
 
 dataclass PrequentialPrediction(object) init=True repr=True eq=True order=False unsafe_hash=False frozen=True
     field match_id: str
@@ -264,6 +284,11 @@ dataclass ReplayInfo(object) init=True repr=True eq=True order=False unsafe_hash
     field net_rating_created: Mapping[RatingFormat, float] = factory {RatingFormat.SINGLES: 0.0, RatingFormat.DOUBLES: 0.0, RatingFormat.MIXED_DOUBLES: 0.0, RatingFormat.DOUBLES_MEN: 0.0, RatingFormat.DOUBLES_WOMEN: 0.0}
     __init__(self, as_of: date, config_version: str, config_fingerprint: str, params_version: str | None, parameter_fingerprint: str, matches_considered: int, matches_counted: int, net_rating_created: Mapping[RatingFormat, float] = <factory>) -> None
 
+dataclass ReplayWithUpdates(object) init=True repr=True eq=True order=False unsafe_hash=False frozen=True
+    field engine: RatingEngine
+    field updates: tuple[MatchUpdate, ...]
+    __init__(self, engine: RatingEngine, updates: tuple[MatchUpdate, ...]) -> None
+
 dataclass ScaleFit(object) init=True repr=True eq=True order=False unsafe_hash=False frozen=True
     field scoring: ScoringType
     field scale: float
@@ -312,5 +337,7 @@ def prequential_predictions(matches: Iterable[Match], seed_players: Iterable[Pla
 def reliability(state: RatingState, cfg: Config, as_of: date) -> float
 
 def replay(matches: Iterable[Match], seed_players: Iterable[Player] = (), cfg [keyword_only]: Config | None = None, as_of [keyword_only]: date, from_snapshot [keyword_only]: Mapping[str, object] | None = None, whole_ledger [keyword_only]: bool = False) -> RatingEngine
+
+def replay_with_updates(matches: Iterable[Match], seed_players: Iterable[Player] = (), cfg [keyword_only]: Config | None = None, as_of [keyword_only]: date) -> ReplayWithUpdates
 
 alias PredictionMode = Literal['live', 'scheduled']

@@ -443,11 +443,13 @@ PUBLIC_API = [
     "MatchResult",
     "MatchStatus",
     "MatchType",
+    "MatchUpdate",
     "NetworkConnectivity",
     "OpenEngineError",
     "Player",
     "PlayerError",
     "PlayerSummary",
+    "PlayerUpdate",
     "PrequentialPrediction",
     "RatingEngine",
     "RatingFormat",
@@ -455,6 +457,7 @@ PUBLIC_API = [
     "ReferenceDateError",
     "RejectionReason",
     "ReplayInfo",
+    "ReplayWithUpdates",
     "ScaleFit",
     "ScoringType",
     "SnapshotError",
@@ -471,6 +474,7 @@ PUBLIC_API = [
     "prequential_predictions",
     "reliability",
     "replay",
+    "replay_with_updates",
 ]
 README = Path(__file__).resolve().parent.parent / "README.md"
 START, END = "<!-- public-api:start -->", "<!-- public-api:end -->"

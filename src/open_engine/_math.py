@@ -57,13 +57,13 @@ _RESULT_PLACES = 5
 # absolute tolerance near 1e-12 would list some players at any rating of
 # 2**14 or more in magnitude.
 _VISIBLE_LOSS = 0.5 * 10**-_RESULT_PLACES
-# PlayerSummary.rating.
+# PlayerSummary.rating, and PlayerUpdate.rating_before and rating_after.
 _SUMMARY_RATING_PLACES = 3
 # PlayerSummary.rd.
 _SUMMARY_RD_PLACES = 4
 # Reliability on the 0 to 100 scale: reliability(), the connectivity cap
-# and the verified-match cap as displayed, and
-# PlayerSummary.imported_reliability.
+# and the verified-match cap as displayed, and so PlayerSummary.reliability
+# and PlayerUpdate.reliability_after, and PlayerSummary.imported_reliability.
 _RELIABILITY_PLACES = 1
 # One unit in the last displayed reliability place, used to show the
 # connectivity cap rounded down and the verified-match cap below the
