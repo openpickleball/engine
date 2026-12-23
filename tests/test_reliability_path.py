@@ -486,6 +486,15 @@ def test_a_config_that_accepts_no_game_format_counts_no_match() -> None:
     assert counts(engine.reliability_path("p", D, target=0)) == (0, 0)
 
 
+def test_an_import_under_a_config_that_accepts_no_game_format_counts_no_match() -> None:
+    cfg = Config(allowed_game_formats=frozenset(), game_length_weights={15: 1.0})
+    engine = replay([], cfg=cfg, as_of=ON)
+    engine.seed_external_rating("p", D, ExternalRatingSnapshot("ext", 4.0, ON, 95.0))
+    # Above the player's reliability, and low enough that counted matches would reach it.
+    assert engine.player_summary("p", D).reliability < 40
+    assert counts(engine.reliability_path("p", D, target=40)) == (None, None)
+
+
 # -- imports -------------------------------------------------------------------
 
 
