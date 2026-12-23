@@ -559,3 +559,24 @@ def test_every_public_name_and_method_has_a_docstring() -> None:
 def test_prediction_methods_validate_teams() -> None:
     with pytest.raises(open_engine.InvalidMatchError, match="requires 2 player"):
         RatingEngine().predict_point_share(("a",), ("c", "d"), D)
+
+
+@pytest.mark.parametrize(
+    ("team_a", "team_b", "message"),
+    [
+        pytest.param(("a", ""), ("c", "d"), "Player ids must be non-empty strings", id="empty"),
+        pytest.param(("a", "   "), ("c", "d"), "Player ids must be non-empty strings", id="blank"),
+        pytest.param(("a", 3), ("c", "d"), "Player ids must be non-empty strings", id="int"),
+        pytest.param(("a", None), ("c", "d"), "Player ids must be non-empty strings", id="None"),
+        pytest.param(("a", "b"), ("c", ""), "Player ids must be non-empty strings", id="team B"),
+        pytest.param(("a", "b"), ("a", "d"), "cannot appear more than once", id="both teams"),
+    ],
+)
+def test_prediction_methods_reject_bad_player_ids(
+    team_a: tuple[str, ...], team_b: tuple[str, ...], message: str
+) -> None:
+    with pytest.raises(open_engine.InvalidMatchError, match=message):
+        RatingEngine().predict_point_share(team_a, team_b, D)
+    game_format = GameFormat(ScoringType.SIDE_OUT, 11)
+    with pytest.raises(open_engine.InvalidMatchError, match=message):
+        RatingEngine().predict_win_probability(team_a, team_b, D, game_format)
