@@ -57,7 +57,7 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-CI installs the exact versions in `uv.lock`, checked by hash. To use the same versions, install with [uv](https://docs.astral.sh/uv/) instead:
+CI's lint and test jobs install the exact tool versions in `uv.lock`, checked by hash. To use the same tool versions, install with [uv](https://docs.astral.sh/uv/) instead:
 
 ```bash
 uv sync --locked --extra dev
