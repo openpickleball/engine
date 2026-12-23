@@ -393,10 +393,10 @@ def _matches_to_reach(
     """
     The fewest matches on a date after which reliability is at least target, or None.
 
-    It takes each match as counted and moving the player, and steps the
-    state as _apply_update does: RD grown to the date, then for each match
-    one RD shrink, one more verified match, and the new contacts
-    (first_contacts for the first match, later_contacts for each later one).
+    It steps the state as _apply_update does for a player who is not frozen:
+    RD grown to the date, then for each match one RD shrink, one more
+    verified match, and the new contacts (first_contacts for the first
+    match, later_contacts for each later one).
     Reliability has the verified match cap and not the connectivity cap.
     None means that no count up to _PATH_MATCH_LIMIT reaches the target. A
     config that accepts no game format counts no match.

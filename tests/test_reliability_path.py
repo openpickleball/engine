@@ -497,7 +497,7 @@ def test_an_import_is_counted_on_its_capture_date(fmt: RatingFormat) -> None:
     path = engine.reliability_path("p", fmt)
     new, same = counts(path)
     assert new and same
-    # A match on the capture date is frozen and moves nothing.
+    # The player is frozen in a match on the capture date.
     rows = assumed(path, new_lineups("p", fmt, new), fmt)
     frozen = replay(rows, seeds, as_of=ON).player_summary("p", fmt)
     assert frozen.reliability == engine.player_summary("p", fmt).reliability

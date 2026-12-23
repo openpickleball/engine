@@ -41,7 +41,7 @@ Two new frozen dataclasses in `_model.py`, both exported:
 
 ### What the counts mean
 
-Each count is the fewest assumed matches, 0 included, that would bring `PlayerSummary.reliability` at the same reference date to at least `target`, starting from the stored state, if each one counted and moved the player and the player's connectivity stayed as it is. It is measured as displayed: rounded to 1 place, with the verified match cap (issue #164) and the connectivity cap applied. With the default target above 0, that is also when `established` becomes true.
+Each count is the fewest assumed matches, 0 included, that would bring `PlayerSummary.reliability` at the same reference date to at least `target`, starting from the stored state, under the assumption that `docs/behavior.md`, "Reliability path", states. It is measured as displayed: rounded to 1 place, with the verified match cap (issue #164) and the connectivity cap applied. With the default target above 0, that is also when `established` becomes true.
 
 The method steps the state match by match in the way `_apply_update` does: RD inflated to the reference date, then one shrink per match, the verified count up by one, and contacts dated on the reference date.
 
@@ -52,7 +52,7 @@ The method steps the state match by match in the way `_apply_update` does: RD in
 
 - **None** means no count up to 1,000 matches reaches the target that way. The limit (`_PATH_MATCH_LIMIT`, a named constant in `_math.py`) keeps a config with a tiny or zero `rd_shrink_per_match` from looping for a very long time, and a larger count would not help a player. `matches_needed_new_contacts` can be None too, for such a config.
 - **Connectivity:** `connectivity_capped` is true when `connectivity_reliability_cap` is set, the player is not connected at the reference date, and the cap as displayed (rounded down to 1 place) is below `target`. Both counts are then None, since no count reaches the target while the player is not connected. The counts hold connectivity as it is at the reference date, for a connected player too. Real matches can change it.
-- **Imports:** a player's imported baseline freezes them in a match on or before its capture date. The counts take each assumed match as counted even then: None would tell a newly imported player that nothing helps, when matches from the next day on do.
+- **Imports:** a player's imported baseline freezes them in a match on or before its capture date. The counts assume the player is not frozen in it even then: None would tell a newly imported player that nothing helps, when matches from the next day on do.
 - **A config that accepts no game format** counts no match. `points_to` is 11, `effective_weight` is 0.0, and each count is 0 when the player is already at the target and None otherwise.
 
 ### Shared math
@@ -77,12 +77,16 @@ Not chosen:
 - Closed form counts: rounding and the shared float operations make stepping the only way to equal a replay exactly, and it takes about 25 steps.
 - New fields on `PlayerSummary`: the issue rules it out.
 
+## Decisions
+
+- The condition a count rests on is stated once, in `docs/behavior.md`, "Reliability path", and every other place points to it. Review found it restated wrongly in several places three times. On 2026-12-23 the maintainer chose this (option A in the issue comment) and allowed one more review round.
+
 ## Acceptance criteria
 
 1. `reliability_path` returns the fields above for a stored player and for a known player with no state in the format, with `player_summary`'s reference date rules and errors.
 2. Each count that is not None equals an actual replay: after that many assumed matches `player_summary(...).reliability` is at least the target, and after one fewer it is below. Checked in singles and doubles, for new and same contacts, under `Config()` and v1. A new doubles player gives 8 and 15; a new singles player 10 and 19.
 
-   Limit: this holds where each assumed match counts and moves the player (so on a date after the capture date of any import), connectivity stays as it is, and the reference date is after every match the player's stored state reflects. With an `as_of` before one of those matches, the count starts from the stored state, and under the same conditions it equals assumed matches recorded live, late, on that date. A replay that puts them in date order can need more or fewer. The reason is `player_summary`'s reference date rules, which the issue asks for: an earlier `as_of` does not rebuild past state.
+   Limit: this holds where the assumption in the behavior notes does, and the reference date is after every match the player's stored state reflects. With an `as_of` before one of those matches, the count starts from the stored state, and where the assumption holds it equals assumed matches recorded live, late, on that date. A replay that puts them in date order can need more or fewer. The reason is `player_summary`'s reference date rules, which the issue asks for: an earlier `as_of` does not rebuild past state.
 3. Tests cover a new player, a player blocked only by the verified minimum, one blocked only by certainty, one already at the target (all zeros where the issue says so), a target that the same contacts cannot reach, and a connectivity-capped player.
 4. The call changes no engine state: the snapshot, a resume, and every state object are the same after it, and only the connectivity cache can fill.
 5. No rating, RD, reliability, `Config` field, fingerprint, or snapshot changes, and `PlayerSummary` does not change.

@@ -1534,9 +1534,9 @@ class RatingEngine:
         """
         What would raise the player's reliability to target, in one format.
 
-        The counts are estimates. They assume that every match is the result's
-        assumed_match, played on the reference date, and that each one counts
-        and moves the player. Real matches have other weights and dates, and RD
+        The counts are estimates, under the assumption in docs/behavior.md,
+        "Reliability path". Every match is taken to be the result's
+        assumed_match. Real matches have other weights and dates, and RD
         grows with inactivity, so a real count can differ. The call never changes
         engine state; it only fills player_summary's connectivity cache.
 

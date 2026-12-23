@@ -627,13 +627,12 @@ class ReliabilityPath:
 
     Each count is an estimate: the fewest matches like assumed_match, 0
     included, that would bring PlayerSummary.reliability at the same
-    reference date to at least target, starting from the stored state, if
-    each one counted and moved the player and connectivity stayed as it is.
-    A count is 0 when the player is already there, and None when no count up
-    to 1,000 gets there. Real matches have other weights and dates, and RD
-    grows while a player is inactive, so a real count can differ. With a
-    reference date before a match the state already reflects, a replay that
-    puts the matches in date order can need more or fewer.
+    reference date to at least target, starting from the stored state, under
+    the assumption in docs/behavior.md, "Reliability path". A count is 0
+    when the player is already there. Otherwise it is None when no count up
+    to 1,000 gets there, or when the config accepts no game format. Real
+    matches have other weights and dates, and RD grows while a player is
+    inactive, so a real count can differ.
 
     With new contacts, every other player in every match is a new contact.
     With the same contacts, the first match adds the fewest new contacts it
