@@ -15,6 +15,7 @@ from datetime import date
 from ._config import Config, _config_or_default
 from ._connectivity import _CONNECTIVITY_CACHE_SIZE, _network_connectivity
 from ._errors import (
+    EvaluationError,
     InvalidMatchError,
     InvalidSeedError,
     PlayerError,
@@ -31,12 +32,17 @@ from ._math import (
     _SUMMARY_RD_PLACES,
     _VISIBLE_LOSS,
     _actual_point_share,
+    _assumed_match,
     _clone_state,
     _is_late,
     _latest,
+    _matches_to_reach,
+    _missing_contacts,
     _reliability,
     _seen,
-    _shown_below,
+    _shrunk_rd,
+    _variety_count,
+    _verified_capped,
     clone_player,
     expected_point_share,
     inflated_rd,
@@ -53,6 +59,7 @@ from ._model import (
     PlayerSummary,
     RatingState,
     RejectionReason,
+    ReliabilityPath,
     ReplayInfo,
     _validate_match,
 )
@@ -88,6 +95,7 @@ from ._validation import (
     _is_id,
     _is_plain_date,
     _is_plain_str,
+    _number_broken,
     _plain_number,
     _type_is,
     _type_name,
@@ -1387,10 +1395,7 @@ class RatingEngine:
             or abs((state.rating - old_rating) - raw_delta) >= _VISIBLE_LOSS
         ):
             clamped.append(pid)
-        state.rd = max(
-            cfg.rd_min,
-            state.rd * (1.0 - cfg.rd_shrink_per_match * effective_weight),
-        )
+        state.rd = _shrunk_rd(state.rd, effective_weight, cfg)
         # Dates never move back, so a late match does not rerun
         # inactivity or drop a recent partner from the window.
         state.rd_as_of = _latest(state.rd_as_of, match.played_on)
@@ -1484,21 +1489,9 @@ class RatingEngine:
 
         See docs/behavior.md, "Player summaries" and "Reference dates".
         """
-        if as_of is not None and not _is_plain_date(as_of):
-            raise ReferenceDateError(
-                f"player_summary as_of must be exactly a date, not {_type_name(as_of)}"
-            )
-        reference = as_of if as_of is not None else self.calculated_as_of
-        if reference is None:
-            raise ReferenceDateError(
-                "player_summary needs as_of when the engine has not been replayed:"
-                " pass as_of or replay first"
-            )
         cfg = self.cfg
+        state, reference = self._state_at("player_summary", player_id, rating_format, as_of)
         player = self.player(player_id)
-        state = self.state(player_id, rating_format)
-        if as_of is None and state.last_played is not None:
-            reference = max(reference, state.last_played)
         connectivity = self._connectivity_of(player_id, rating_format, reference)
         earned, shown = self._shown_reliability(player_id, rating_format, state, reference)
         imported = _imported_reliability(state, cfg, reference, earned)
@@ -1531,6 +1524,105 @@ class RatingEngine:
             parameter_fingerprint=cfg.parameter_fingerprint(),
         )
 
+    def reliability_path(
+        self,
+        player_id: str,
+        rating_format: RatingFormat,
+        as_of: date | None = None,
+        target: float | None = None,
+    ) -> ReliabilityPath:
+        """
+        What would raise the player's reliability to target, in one format.
+
+        The counts are estimates. They assume that every match is the result's
+        assumed_match, played on the reference date. Real matches have other
+        weights and dates, and RD grows while a player is inactive, so a real
+        count can differ. It never changes engine state; it only fills the
+        cache of connectivity results that player_summary fills.
+
+        Args:
+            player_id: The player, exactly a str (a subclass is rejected).
+            rating_format: Exactly a RatingFormat.
+            as_of: The reference date, as in player_summary.
+            target: The reliability to reach, exactly an int or float from 0
+                to 100. None means Config.established_reliability_threshold.
+
+        Returns:
+            A ReliabilityPath, from the state player_summary would report.
+
+        Raises:
+            ReferenceDateError: as_of is None and the engine was never replayed,
+                or as_of is not a plain date. These checks come first.
+            PlayerError: the id is blank or not exactly a str.
+            UnknownPlayerError: no player record exists for the id.
+            PlayerError: once the player is found, a rating_format that is not
+                exactly a RatingFormat.
+            EvaluationError: last, a target that is not None and not exactly
+                an int or float that is finite as a float, then one outside
+                0 to 100.
+
+        See docs/behavior.md, "Reliability path".
+        """
+        cfg = self.cfg
+        state, reference = self._state_at("reliability_path", player_id, rating_format, as_of)
+        if target is None:
+            target = cfg.established_reliability_threshold
+        else:
+            problem = _number_broken("target", target)
+            if problem is not None:
+                raise EvaluationError(problem)
+            if not 0 <= target <= 100:
+                raise EvaluationError("target must be from 0 to 100")
+        target = float(target)
+        assumed, weight = _assumed_match(reference, cfg)
+        limit = self._connectivity_limit(player_id, rating_format, reference)
+        capped = limit is not None and limit < target
+        new_contacts: int | None = None
+        same_contacts: int | None = None
+        if not capped:
+            team_size = rating_format.team_size
+            others = 2 * team_size - 1
+            missing = _missing_contacts(state, reference, team_size, cfg)
+            new_contacts = _matches_to_reach(target, state, reference, weight, others, others, cfg)
+            same_contacts = _matches_to_reach(target, state, reference, weight, missing, 0, cfg)
+        return ReliabilityPath(
+            target=target,
+            verified_matches_needed=max(
+                0, cfg.established_min_verified_matches - state.verified_matches_played
+            ),
+            matches_needed_new_contacts=new_contacts,
+            matches_needed_same_contacts=same_contacts,
+            contacts_for_full_variety=max(
+                0, cfg.diversity_target - _variety_count(state, reference, cfg)
+            ),
+            connectivity_capped=capped,
+            assumed_match=assumed,
+        )
+
+    def _state_at(
+        self, method: str, player_id: str, rating_format: RatingFormat, as_of: date | None
+    ) -> tuple[RatingState, date]:
+        """
+        The player's state in the format, and the reference date to measure it at.
+
+        The checks and the date rule of player_summary and reliability_path.
+        method is the public method called, for the messages.
+        """
+        if as_of is not None and not _is_plain_date(as_of):
+            raise ReferenceDateError(
+                f"{method} as_of must be exactly a date, not {_type_name(as_of)}"
+            )
+        reference = as_of if as_of is not None else self.calculated_as_of
+        if reference is None:
+            raise ReferenceDateError(
+                f"{method} needs as_of when the engine has not been replayed:"
+                " pass as_of or replay first"
+            )
+        state = self.state(player_id, rating_format)
+        if as_of is None and state.last_played is not None:
+            reference = max(reference, state.last_played)
+        return state, reference
+
     def _shown_reliability(
         self, player_id: str, rating_format: RatingFormat, state: RatingState, reference: date
     ) -> tuple[float, float]:
@@ -1540,27 +1632,32 @@ class RatingEngine:
         state is the player's own state in the format. The first value has
         the connectivity cap; player_summary's imported_reliability and
         established use it. The second is PlayerSummary.reliability.
-        This helper measures connectivity only when connectivity_reliability_cap
-        is set.
         """
         cfg = self.cfg
         earned = _reliability(state, cfg, reference)
-        cap = cfg.connectivity_reliability_cap
-        if (
-            cap is not None
-            and not self._connectivity_of(player_id, rating_format, reference).connected
-        ):
-            # The cap as displayed, 1 place, never above the cap itself.
-            limit = round(float(cap), _RELIABILITY_PLACES)
-            if limit > cap:
-                limit = round(limit - _RELIABILITY_STEP, _RELIABILITY_PLACES)
+        limit = self._connectivity_limit(player_id, rating_format, reference)
+        if limit is not None:
             earned = min(earned, limit)
-        shown = earned
-        if state.verified_matches_played < cfg.established_min_verified_matches:
-            # Below the verified minimum, reliability stays below the
-            # established threshold (issue #164).
-            shown = min(shown, _shown_below(cfg.established_reliability_threshold))
-        return earned, shown
+        return earned, _verified_capped(earned, state.verified_matches_played, cfg)
+
+    def _connectivity_limit(
+        self, player_id: str, rating_format: RatingFormat, reference: date
+    ) -> float | None:
+        """
+        The connectivity cap as displayed, or None when it does not apply.
+
+        It applies when connectivity_reliability_cap is set and the player is
+        not connected at reference. Connectivity is measured only when the
+        cap is set.
+        """
+        cap = self.cfg.connectivity_reliability_cap
+        if cap is None or self._connectivity_of(player_id, rating_format, reference).connected:
+            return None
+        # 1 place, never above the cap itself.
+        limit = round(float(cap), _RELIABILITY_PLACES)
+        if limit > cap:
+            limit = round(limit - _RELIABILITY_STEP, _RELIABILITY_PLACES)
+        return limit
 
     def _connectivity_of(
         self, player_id: str, rating_format: RatingFormat, reference: date

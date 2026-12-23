@@ -80,6 +80,7 @@ from ._math import inflated_rd as inflated_rd
 from ._math import information_multiplier as information_multiplier
 from ._math import player_k as player_k
 from ._math import reliability as reliability
+from ._model import AssumedMatch as AssumedMatch
 from ._model import ExternalRatingSnapshot as ExternalRatingSnapshot
 from ._model import Match as Match
 from ._model import MatchResult as MatchResult
@@ -90,6 +91,7 @@ from ._model import PlayerSummary as PlayerSummary
 from ._model import PlayerUpdate as PlayerUpdate
 from ._model import RatingState as RatingState
 from ._model import RejectionReason as RejectionReason
+from ._model import ReliabilityPath as ReliabilityPath
 from ._model import ReplayInfo as ReplayInfo
 from ._replay import ReplayWithUpdates as ReplayWithUpdates
 from ._replay import replay as replay

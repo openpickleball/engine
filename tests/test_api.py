@@ -430,6 +430,7 @@ def test_internal_helpers_are_not_exported(name: str) -> None:
 
 
 PUBLIC_API = [
+    "AssumedMatch",
     "Config",
     "ConfigError",
     "EvaluationError",
@@ -456,6 +457,7 @@ PUBLIC_API = [
     "RatingState",
     "ReferenceDateError",
     "RejectionReason",
+    "ReliabilityPath",
     "ReplayInfo",
     "ReplayWithUpdates",
     "ScaleFit",

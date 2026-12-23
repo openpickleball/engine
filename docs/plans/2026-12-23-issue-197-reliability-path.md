@@ -62,7 +62,8 @@ So the path cannot drift from the engine, these are split out and used by both s
 - `_math._information(points_to, games, cfg)`, from `information_multiplier`.
 - `_math._shrunk_rd(rd, effective_weight, cfg)`, from `_apply_update`.
 - `_math._reliability_from(rd, variety_count, cfg)` and `_math._variety_count(state, as_of, cfg)`, from `_reliability`.
-- In `RatingEngine`: the reference date and lookup steps of `player_summary`, the displayed connectivity cap (None when it does not apply), and the verified match cap, from `_shown_reliability`.
+- `_math._verified_capped(earned, verified_matches, cfg)`, the verified match cap, from `_shown_reliability`. It is in `_math.py` because the stepping (`_math._matches_to_reach`) is there too.
+- In `RatingEngine`: the reference date and lookup steps of `player_summary`, and the displayed connectivity cap (None when it does not apply), from `_shown_reliability`.
 
 The effective weight is `match_weights[LEAGUE] * 1.0 * information`, the product `_compute` forms for a league match.
 
@@ -88,11 +89,11 @@ Not chosen:
 
 ## Files that change
 
-- `src/open_engine/_math.py`: the shared helpers, the assumed match constants, the match limit.
+- `src/open_engine/_math.py`: the shared helpers, the stepping, the assumed match constants, the match limit.
 - `src/open_engine/_model.py`: `AssumedMatch`, `ReliabilityPath`.
 - `src/open_engine/_engine.py`: `reliability_path` and the shared lookup and cap helpers.
 - `src/open_engine/engine.py`, `src/open_engine/__init__.py`: re-exports.
-- `tests/test_reliability_path.py` (new), `tests/test_api.py`, `tests/api_surface.txt` (regenerated), and any test that lists public classes, functions, or methods by hand.
+- `tests/test_reliability_path.py` (new), `tests/test_api.py`, `tests/api_surface.txt` (regenerated), `tests/test_read_only_lookups.py` and `tests/test_exact_identity_types.py` (a row each for the new read).
 - `README.md` (Public API: the method, the two classes, and the label rules the promise leaves out), `CHANGELOG.md` (Added), `docs/behavior.md` (a "Reliability path" section after "Player summaries", the "Errors" entries, and the label rules under "Stability"), `docs/model.md` ("Reliability" and the list of fixed constants).
 
 ## Order of work
