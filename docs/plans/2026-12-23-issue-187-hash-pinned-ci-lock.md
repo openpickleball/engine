@@ -27,7 +27,7 @@ Domain skills: none apply (no Django, UI, API, data, authentication, payments, o
 
 1. Edit `pyproject.toml` and `.gitignore`, run `uv lock`, and commit them with the lock.
 2. In `lint` and `test`, keep `actions/setup-python`, without its pip cache, and add `astral-sh/setup-uv` pinned to `36300bab3f61b84e19f32b6bd26b7897f3c7e951` (v10.4.2). Give it an exact uv `version` for which that release bundles a checksum, `require-checksums: true`, `python-version` set to the job's Python, and `enable-cache: false`. Set `UV_PYTHON_DOWNLOADS: never`, so uv uses the Python that `setup-python` installed.
-3. Install with `uv sync --locked --extra dev --group build --no-build-isolation-package openpickleball-engine`. Without the last two options, uv builds the editable install in an isolated environment and fetches the newest `hatchling` for it, outside the lock.
+3. Install with `uv sync --locked --extra dev --group build --no-build-isolation-package openpickleball-engine`. Without the last two options, uv builds the editable install in an isolated environment and fetches the newest `hatchling` for it, outside the lock. With a stale lock and an empty cache, as in CI, this command fails while it builds the package's metadata, and the error names a missing `hatchling`, not the lock. A comment in the workflow and the README say so.
 4. Run each tool with `uv run --no-sync`, so no step can change the environment after the install. The tools and their arguments stay the same.
 5. Change Dependabot's `/` entry to `uv`, with `allow: dependency-type: all`, so packages that only other packages need are updated too. The `pip` updater changes `pyproject.toml` alone, which criterion 2 would now fail.
 6. Update the README.
