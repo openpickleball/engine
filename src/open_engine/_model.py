@@ -480,6 +480,57 @@ class MatchResult:
 
 
 @dataclass(frozen=True)
+class PlayerUpdate:
+    """
+    What one counted update did to one player, in one rating format.
+
+    The ratings and reliability_after are what player_summary shows for the
+    player in that format just before and just after the match, on the date
+    it was played. For a player with no rating there yet, rating_before is
+    the starting rating the match used. delta is the player's entry in
+    MatchResult.deltas. It is rounded to 5 places and the ratings to 3, so
+    rating_before + delta can differ from rating_after. frozen is True for a
+    player whose imported baseline is dated on or after the match: the match
+    did not move them.
+
+    See docs/behavior.md, "Per-match updates".
+    """
+
+    player_id: str
+    rating_before: float  # rounded to 3 places
+    rating_after: float  # rounded to 3 places
+    delta: float  # rounded to 5 places
+    reliability_after: float  # as PlayerSummary.reliability, both display caps applied
+    frozen: bool  # the match is dated on or before the player's imported baseline
+
+
+@dataclass(frozen=True)
+class MatchUpdate:
+    """
+    One counted update from replay_with_updates: one match in one rating format.
+
+    A mixed, men's, or women's doubles match can give two, one in its own
+    format and one in overall doubles. expected_a and actual_a are those of
+    the update's MatchResult. win_probability_a is the calibrated chance
+    that team A wins the match, from the ratings before it, as
+    predict_win_probability gives. It is None when that method raises
+    EvaluationError for the match: its win_by is not 1 or 2, or the chance
+    is too large to compute. team_a and team_b keep the match's player order.
+
+    See docs/behavior.md, "Per-match updates".
+    """
+
+    match_id: str
+    played_on: date
+    rating_format: RatingFormat  # the rating pool this update moved
+    expected_a: float  # team A's expected share of points, rounded to 5 places
+    actual_a: float  # team A's match performance, rounded to 5 places
+    win_probability_a: float | None  # None when the engine cannot give one
+    team_a: tuple[PlayerUpdate, ...]
+    team_b: tuple[PlayerUpdate, ...]
+
+
+@dataclass(frozen=True)
 class NetworkConnectivity:
     """
     Whether a player's pool connects to the wider network, in one format.
