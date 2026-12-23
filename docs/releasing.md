@@ -1,21 +1,22 @@
 # Releasing
 
-Pushing a tag that starts with `v` runs `.github/workflows/release.yml`. It builds the package, publishes it to TestPyPI, and then publishes the same files to PyPI. Each publish waits for its own approval. The engine is the reference implementation, and a published package is not an OPEN rating.
+Pushing a tag that starts with `v` runs `.github/workflows/release.yml`. It builds the package, publishes it to TestPyPI, and then publishes the same files to PyPI. Each publish waits for its own approval. Last, it signs the same files and creates the GitHub release with them. The engine is the reference implementation, and a published package is not an OPEN rating.
 
 The workflow uses Trusted Publishing. TestPyPI and PyPI each trust a short-lived token that GitHub issues to this one workflow and environment, so no upload token is stored anywhere.
 
 ## What the workflow does
 
 1. `gate` reruns `test.yml` on the tagged commit: lint, type check, and tests on every supported Python version, plus the package build check. It does not run the vulnerability audit (`audit.yml`) or the secret scan (`secrets.yml`), which run on the push to `main`.
-2. `build` checks that the tagged commit is on `main`. It installs `build`, `hatchling`, and `twine` from the hash-pinned lock in `.github/requirements/release.txt` and builds the sdist and wheel once. Then it runs `scripts/check_sdist.py`, `scripts/check_wheel.py` (which fails unless the wheel holds only the `open_engine` modules and parameter set files and one complete dist-info directory), `scripts/check_installed_wheel.py` (run with the Python of a clean virtual environment that has only the built wheel installed, which fails unless every published parameter set loads from it), and `scripts/check_release.py`, which fails unless the tag is exactly `v` plus the version in both file names and `dist/` holds nothing else. It runs `twine check --strict` and uploads `dist/` as an artifact.
+2. `build` checks that the tagged commit is on `main`, and that no published GitHub release exists for the tag yet. It fails if there is one, or if it cannot list the releases. It installs `build`, `hatchling`, and `twine` from the hash-pinned lock in `.github/requirements/release.txt` and builds the sdist and wheel once. Then it runs `scripts/check_sdist.py`, `scripts/check_wheel.py` (which fails unless the wheel holds only the `open_engine` modules and parameter set files and one complete dist-info directory), `scripts/check_installed_wheel.py` (run with the Python of a clean virtual environment that has only the built wheel installed, which fails unless every published parameter set loads from it), and `scripts/check_release.py`, which fails unless the tag is exactly `v` plus the version in both file names and `dist/` holds nothing else. It runs `twine check --strict` and uploads `dist/` as an artifact.
 3. `publish-testpypi` runs in the `testpypi` environment. It downloads that artifact and publishes it to TestPyPI.
 4. `publish-pypi` runs in the `pypi` environment, only after `publish-testpypi` succeeds. It downloads the same artifact and publishes it to PyPI.
+5. `github-release` runs only after `publish-pypi` succeeds, and needs no approval of its own. It downloads the same artifact and signs a provenance statement for the wheel and one for the sdist. Each statement is saved as a bundle named after its file, with `.sigstore.json` added. The job then runs the check in "Verifying a release" on both files, and stops if either one fails. Last, it creates the GitHub release for the tag with four files: the wheel, the sdist, and their two bundles. The files are uploaded to a draft, which is published once they are all there. Nothing is added after that.
 
-The two publish jobs are the only jobs with `id-token: write`, and neither checks out the repository. Every `v*` tag publishes to TestPyPI and then, once approved, to PyPI, release candidates and final versions included. If TestPyPI fails, nothing is published to PyPI.
+The two publish jobs and `github-release` are the only jobs with `id-token: write`, and none of them checks out the repository. `github-release` is the only job that can write to the repository's releases (`contents: write`) or store provenance on GitHub (`attestations: write`). Every `v*` tag publishes to TestPyPI and then, once approved, to PyPI, release candidates and final versions included. If TestPyPI fails, nothing is published to PyPI.
 
 ## One-time setup
 
-A repository admin does this by hand, before the first tag is pushed.
+A repository admin does this by hand. Steps 1 to 4 come before the first tag is pushed. Step 5 can be done at any time.
 
 1. **Create the GitHub environments first.** In the repository settings, under Environments, create `testpypi` and `pypi`, and set up each the same way. Add a required reviewer. Under deployment branches and tags, allow only tags matching `v*`. Once there is a second maintainer, turn on "Prevent self-review" so the person who tags cannot also approve. If a tag is pushed before an environment exists, GitHub creates it with no protection at all.
 2. **Protect release tags.** Add a tag ruleset for `v*` that limits who can create, update, or delete those tags.
@@ -33,6 +34,7 @@ A repository admin does this by hand, before the first tag is pushed.
    - Environment name: `pypi`
 
    Do this before pushing the first tag that should reach PyPI. Without it, `publish-pypi` fails after TestPyPI has already taken the version. If that happens, register the publisher on pypi.org and, within 30 days of the run, use "Re-run failed jobs" on it, not "Re-run all jobs": TestPyPI rejects a second upload of the same version.
+5. **Turn on immutable releases.** In the repository settings, on the General page, find the "Releases" section and select "Enable release immutability". It covers only releases published after it is turned on. The files and the tag of such a release can no longer be changed. The release workflow works with it on or off.
 
 The first successful publish to each index turns its pending publisher into a normal one and creates the project there.
 
@@ -44,6 +46,8 @@ GitHub runs the `release.yml` from the tagged commit. Someone who can push a tag
 - The tag ruleset controls who can start a release.
 - The required reviewers on `testpypi` and `pypi` are the last checks that the tagged commit is the one meant for release. Approving `testpypi` does not approve `pypi`: PyPI gets its own approval, after the TestPyPI upload can be checked.
 - Allowing only `v*` tags in each environment keeps branch runs out of it. It does not stop a bad `v*` tag.
+- The provenance on a GitHub release ties each file to this repository, the `release.yml` workflow, the tag, and the commit it was built from. A file that was changed or swapped after signing does not verify. Provenance does not show that anyone approved the release, that the tests passed, or that the code is safe: someone who can push a `v*` tag can also change `release.yml` on that commit, and what it signs still verifies.
+- Immutable releases, once on, stop anyone from changing the files or the tag of a published release.
 
 ## Making a release
 
@@ -55,6 +59,8 @@ GitHub runs the `release.yml` from the tagged commit. Someone who can push a tag
    ```
 
    If you tag a local commit instead (for example after pushing straight to `main`), push `main` first. A tag on a commit that is not yet on `main` fails the `main` check.
+
+   Push the tag with git, as above. Do not make it by publishing a release in the GitHub UI: that also starts the workflow, and `build` stops when a release already exists for the tag. See "If the GitHub release goes wrong".
 3. Watch the Release run. The `testpypi` approval request appears only after `build` succeeds. Before approving, check that the commit SHA of the run is the merged release commit on `main`.
 4. Check the project page at https://test.pypi.org/p/openpickleball-engine, then install the release from TestPyPI in a clean virtual environment outside the checkout and load a published parameter set. The package has no dependencies, so TestPyPI alone is enough:
 
@@ -65,8 +71,55 @@ GitHub runs the `release.yml` from the tagged commit. Someone who can push a tag
    Use the version you tagged. It prints that version and `v1`'s parameter fingerprint, `f9149f3c38a01efc`. A release candidate or dev release installs only when the version is pinned, as here, or with `pip install --pre`. A final release such as 1.0.0 needs neither.
 5. Approve `pypi` only after that check passes. Its request appears only after `publish-testpypi` succeeds. Check the commit SHA again before approving. If the check fails, reject the request: the version stays on TestPyPI only, and the fix ships as the next version.
 6. Check the project page at https://pypi.org/p/openpickleball-engine, then run the same check against PyPI: the same command without `-i https://test.pypi.org/simple/`.
+7. Wait for `github-release` to finish. It creates the GitHub release, so do not create one by hand or attach files to it. Check that the release on the [Releases page](https://github.com/openpickleball/engine/releases) has the wheel, the sdist, and a `.sigstore.json` file for each, then run the commands in "Verifying a release". GitHub also lists two source code archives, which it makes itself and which have no bundle. A dev release or a release candidate is marked as a pre-release. The notes are short, and the title and notes can still be edited after publishing, with immutable releases on too.
 
-A version can be uploaded only once. If a publish fails after the upload, or the build was wrong, bump to the next version and tag again: the next dev number for a dev release (`0.3.0.dev2`), the next candidate number for a release candidate (`1.0.0rc3`), or the next patch version for a final release (`0.3.1`). Do not move an existing tag.
+   If the job fails, see "If the GitHub release goes wrong".
+
+A version can be uploaded only once. If a publish to TestPyPI or PyPI fails after the upload, or the build was wrong, bump to the next version and tag again: the next dev number for a dev release (`0.3.0.dev2`), the next candidate number for a release candidate (`1.0.0rc3`), or the next patch version for a final release (`0.3.1`). Do not move an existing tag.
+
+### If the GitHub release goes wrong
+
+This is for versions after 1.0.0. Do not delete a published release to make a run pass.
+
+- If `build` stopped because a release already exists, nothing was published in that attempt. If the release has both `.sigstore.json` files, it is finished: leave it and the run as they are. If someone published it by hand, leave it and ship the next version.
+- If `github-release` failed and no release is published for the tag, delete any leftover draft and use "Re-run failed jobs", not "Re-run all jobs", within 30 days of the run.
+- If that does not work, or someone published a release by hand first, leave the version without a release from the workflow. A rerun uses the `release.yml` of the tagged commit, so it cannot pick up a fix.
+
+## Verifying a release
+
+Every GitHub release that the workflow creates carries signed provenance: a statement, signed through Sigstore, of which repository, workflow, tag, and commit a file came from. Releases up to and including 1.0.0 were made before this and have no `.sigstore.json` files, so these commands do not work for them.
+
+You need a recent [GitHub CLI](https://cli.github.com/). The 2.45.0 that Ubuntu 24.04 packages is too old: it has no `gh attestation`. In each command, replace `<version>` with the release's version, such as `X.Y.Z`, without the `v`.
+
+Download the files into a new directory:
+
+```bash
+gh release download "v<version>" --repo openpickleball/engine --dir "open-engine-<version>" && cd "open-engine-<version>"
+```
+
+Older versions of the GitHub CLI ask you to sign in for this command. You can also download the files from the [Releases page](https://github.com/openpickleball/engine/releases) in a browser, without signing in.
+
+Check the wheel:
+
+```bash
+gh attestation verify "openpickleball_engine-<version>-py3-none-any.whl" --bundle "openpickleball_engine-<version>-py3-none-any.whl.sigstore.json" --repo openpickleball/engine --signer-workflow openpickleball/engine/.github/workflows/release.yml --source-ref "refs/tags/v<version>"
+```
+
+Check the sdist:
+
+```bash
+gh attestation verify "openpickleball_engine-<version>.tar.gz" --bundle "openpickleball_engine-<version>.tar.gz.sigstore.json" --repo openpickleball/engine --signer-workflow openpickleball/engine/.github/workflows/release.yml --source-ref "refs/tags/v<version>"
+```
+
+With `--bundle`, the check reads the provenance from the file you downloaded and needs no GitHub sign-in. It still uses the network to fetch the public keys it trusts.
+
+When a file verifies, a terminal shows `Verification succeeded!` and the command exits with code 0. In a script it can print nothing, so check the exit code. When a file was changed, or came from another repository, workflow, or tag, the command prints a line that starts with `Error:` and exits with a code other than 0. Do not install a file that fails.
+
+The workflow uploads the same wheel and sdist to PyPI. To check a file downloaded from PyPI, run the same command on it with the bundle from the GitHub release.
+
+The command checks the repository, the workflow, and the tag. To check the commit too, add `--source-digest <commit SHA>` with the full SHA of the commit you expect. The command then fails if the file was built from any other commit.
+
+"Which control does what" says what provenance does not show.
 
 ## The build tool lock
 

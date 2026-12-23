@@ -91,7 +91,7 @@ The sdist ships only the paths in `only-include` under `[tool.hatch.build.target
 
 CI also runs `.github/workflows/dco.yml` (the `sign-off` check) and `.github/workflows/pull-request.yml` (the `pull-request / check` check: the organization's shared commit message and description rules, from openpickleball/.github, pinned to a release commit) on every pull request, `.github/workflows/audit.yml` (the `audit` check) and `.github/workflows/secrets.yml` (the `gitleaks` check) on every pull request and push to `main`, and the OpenSSF Scorecard workflow. The audit also runs weekly. Neither is part of the release gate. GitHub Actions are pinned by commit SHA with the version in a comment; keep that form when Dependabot or a contributor bumps one.
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls `test.yml` as its gate and publishes to TestPyPI and then, after a second approval, to PyPI (see `docs/releasing.md`). The `package` job and the release build install their tools from `.github/requirements/release.txt`, a hash-pinned lock. Never edit it by hand: regenerate it with the command in its header, on Linux (see `docs/releasing.md`).
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls `test.yml` as its gate and publishes to TestPyPI and then, after a second approval, to PyPI, and last creates the GitHub release with signed provenance for the wheel and the sdist (see `docs/releasing.md`). The `package` job and the release build install their tools from `.github/requirements/release.txt`, a hash-pinned lock. Never edit it by hand: regenerate it with the command in its header, on Linux (see `docs/releasing.md`).
 
 ## Tests
 

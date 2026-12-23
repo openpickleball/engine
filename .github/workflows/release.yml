@@ -30,6 +30,20 @@ jobs:
             echo "::error::Tagged commit $GITHUB_SHA is not on main. Tag a commit that has been merged to main."
             exit 1
           fi
+      # Publishing a release in the GitHub UI with a new tag starts this workflow.
+      # github-release could not create its own release then, and would fail only
+      # after PyPI has the version. Listing makes "none" a success, so any API
+      # error fails the step.
+      - name: Check no GitHub release exists for the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          found="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name == env.TAG) | .html_url')"
+          if [ -n "$found" ]; then
+            echo "::error::A GitHub release for $TAG already exists: $found. Nothing was published in this run attempt. See \"Making a release\" in docs/releasing.md."
+            exit 1
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -93,3 +107,64 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  github-release:
+    # Runs only after PyPI accepted the files. Signs the same files, checks the
+    # signatures as docs/releasing.md tells others to, and creates the GitHub
+    # release with every asset in one call: with immutable releases on, nothing
+    # can be added to a published release.
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      # One step makes one bundle, whatever the number of files, so each file
+      # gets its own step.
+      - name: Attest the wheel
+        id: attest-wheel
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.whl
+      - name: Attest the sdist
+        id: attest-sdist
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+      - name: Name and verify the bundles
+        env:
+          WHEEL_BUNDLE: ${{ steps.attest-wheel.outputs.bundle-path }}
+          SDIST_BUNDLE: ${{ steps.attest-sdist.outputs.bundle-path }}
+        run: |
+          cp "$WHEEL_BUNDLE" "$(echo dist/*.whl).sigstore.json"
+          cp "$SDIST_BUNDLE" "$(echo dist/*.tar.gz).sigstore.json"
+          for file in dist/*.whl dist/*.tar.gz; do
+            gh attestation verify "$file" --bundle "$file.sigstore.json" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "$GITHUB_REF"
+          done
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          prerelease=()
+          case "$version" in
+            *a* | *b* | *rc* | *dev*) prerelease=(--prerelease) ;;
+          esac
+          docs="https://github.com/$GITHUB_REPOSITORY/blob/$TAG"
+          notes="See the [changelog]($docs/CHANGELOG.md) for what changed, and [Verifying a release]($docs/docs/releasing.md#verifying-a-release) for how to check these files.
+
+          The package is the reference implementation of the OPEN rating method. Its outputs are not OPEN ratings, and no OPEN rating is live."
+          gh release create "$TAG" \
+            dist/*.whl dist/*.whl.sigstore.json \
+            dist/*.tar.gz dist/*.tar.gz.sigstore.json \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$version" --notes "$notes" "${prerelease[@]}"
