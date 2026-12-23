@@ -2,6 +2,8 @@
 
 This register lists every published parameter set in `src/open_engine/params/`, which the package ships. Each set is a named group of `Config` values, loaded on purpose with `Config.published("<label>")`, which reads the packaged file and checks it with `Config.from_parameter_set` against the sets this engine release publishes. `Config()` is not a published set. [docs/parameters.md](docs/parameters.md) explains the file format, the loader, and the rules for a new set.
 
+A release that adds a `Config` field gives each set a new parameter fingerprint and changes none of its values. Each set lists its current fingerprint and every earlier one, and all of them name the same values ([The carry-over rule](docs/parameters.md#the-carry-over-rule)). A new set stays within the [change caps](docs/parameters.md#change-caps), or its entry records each move past a cap, the evidence, and the reason.
+
 Status: reference implementation. The engine's output is not an OPEN rating, and no OPEN rating is live. Ratings are provisional: they come from one club's closed pool, pools that share no players are not comparable, and parameters are retuned on a published schedule ([docs/parameters.md](docs/parameters.md#schedule)). A published parameter set does not change that.
 
 ## v1
