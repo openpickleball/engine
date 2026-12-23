@@ -47,7 +47,7 @@ cfg.parameter_fingerprint()  # "f9149f3c38a01efc"
 
 `Config.from_parameter_set(data)` takes a parsed file (`json.loads` output) and reads no file itself. It checks the file's label and recorded fingerprint against the sets this release publishes, a table in the engine. The label must name a published set, and the recorded fingerprint must be the one published for it. Then it builds the config with `version` set to the running package version and `params_version` set to the file's label, and checks that the built config's `parameter_fingerprint()` equals the recorded one. So a file cannot pass other values off as a published set or relabel one, which a label set by hand cannot promise. Any failure raises `ConfigError`. A label inside `parameters` is rejected, so the values cannot override the file's label. [Config validation](behavior.md#config-validation) lists every check in order.
 
-Publishing a new set needs an engine release that adds its file under `src/open_engine/params/`, its entry in PARAMETERS.md, and its entry in the engine's table, together. The same pull request adds the set to `RELEASED` and `OUTPUTS` in `tests/test_parameter_set_carry_over.py`. CI builds the wheel, installs it alone in a clean environment, and loads every published set from it.
+Publishing a new set needs an engine release that adds its file under `src/open_engine/params/`, its entry in PARAMETERS.md, and its entry in the engine's table, together. The same pull request adds the set to `OUTPUTS` in `tests/test_parameter_set_carry_over.py`, and to `RELEASED` there with an empty row (`()`), since no release has shipped it yet. The release fills the row ([releasing.md](releasing.md#making-a-release)). CI builds the wheel, installs it alone in a clean environment, and loads every published set from it.
 
 ## A published set never changes
 
@@ -126,13 +126,13 @@ What it means for a pin from release 1.0.0 once a later release has carried v1 o
 | A snapshot | Does not load, with `SnapshotError`. This is already so for any snapshot from another release under the default `Config.version`. A full replay rebuilds it. The carry-over does not change what that replay gives. |
 | A `v1.json` file from 1.0.0 | Does not load in the later release, with a `ConfigError` that says the fingerprint is an earlier one of the same set and names `Config.published("v1")`. It still loads in 1.0.0. |
 
-The engine keeps the earlier fingerprints in `_EARLIER_PARAMETER_FINGERPRINTS` in `src/open_engine/_config.py`. `tests/test_parameter_set_carry_over.py` checks the rule. From each packaged file it removes the added fields, step by step, and the rest must hash to each earlier fingerprint, back to the first one published.
+The engine keeps the earlier fingerprints in `_EARLIER_PARAMETER_FINGERPRINTS` in `src/open_engine/_config.py`. `tests/test_parameter_set_carry_over.py` checks the rule. From each packaged file it removes the added fields, step by step, and the rest must hash to each earlier fingerprint, back to the first one a release shipped. A set that no release has shipped yet has no earlier fingerprint.
 
 ### Adding a `Config` field
 
 The pull request that adds the field carries every published set over. It changes no output: a change to one that is meant to happen goes in another pull request, before or after. In the steps, "old" is a fingerprint before the change and "new" is the one after it.
 
-1. In `src/open_engine/_config.py`, add the field at the end of `Config`, with a default that changes nothing. Add its name to the tuple for its kind (`_CONFIG_NUMBER_FIELDS`, `_CONFIG_WHOLE_FIELDS`, `_CONFIG_OPTIONAL_NUMBER_FIELDS`, `_CONFIG_BOOL_FIELDS`, or `_CONFIG_MAPPING_FIELDS`), and to `_CONFIG_DAY_FIELDS` too if it counts days. Put its range check in the `Config` check helper for its group, and name it in that helper's docstring. A field whose `to_dict()` form is not its own type also needs a conversion in `Config.from_dict`. A mapping keyed by an enum also goes in the loop of `Config._store_enum_mappings` and in `_CONFIG_ENUM_KEYS`. A type new to `Config` needs a case in `norm()`.
+1. In `src/open_engine/_config.py`, add the field at the end of `Config`, with a default that changes nothing. Add its name to the tuple for its kind (`_CONFIG_NUMBER_FIELDS`, `_CONFIG_WHOLE_FIELDS`, `_CONFIG_OPTIONAL_NUMBER_FIELDS`, `_CONFIG_BOOL_FIELDS`, or `_CONFIG_MAPPING_FIELDS`), and to `_CONFIG_DAY_FIELDS` too if it counts days. Put its range check in the `Config` check helper for its group, and name it in that helper's docstring. A field whose `to_dict()` form is not its own type also needs a conversion in `Config.from_dict`. A mapping keyed by an enum also goes in the loop of `Config._store_enum_mappings` and in `_CONFIG_ENUM_KEYS`. A mapping keyed by whole numbers needs its own store step, like `Config._store_game_lengths`, which handles `game_length_weights` alone. A type new to `Config` needs a case in `norm()`.
 2. In each `src/open_engine/params/v<N>.json`, add the field to `parameters` at its default, as `to_dict()` writes it. Keep the keys sorted. Change nothing else there yet.
 3. Get the new fingerprints. The first line is for `Config()`, and there is one more for each set:
 
@@ -141,22 +141,26 @@ The pull request that adds the field carries every published set over. It change
    ```
 
 4. Write each set's new fingerprint in its file's `parameter_fingerprint` and in its pair in `_PUBLISHED_PARAMETER_SETS`.
-5. Add `("v<N>", "<old>", ("<field>",))` for each set at the end of `_EARLIER_PARAMETER_FINGERPRINTS`. Then check that the last release had the old fingerprint. Fetch the tags first:
+5. For each set, check whether the last release shipped the old fingerprint:
 
    ```bash
    git fetch --tags origin && git show "$(git describe --tags --abbrev=0 --match 'v*' origin/main):src/open_engine/_config.py" | grep '"<old>"'
    ```
 
-   - If it prints a line, the old fingerprint was released. If `RELEASED` in `tests/test_parameter_set_carry_over.py` does not list it, add it at the end of the set's row.
-   - If it prints nothing, the old fingerprint was never released. Add no entry: add the field's name to the set's last entry instead.
+   Go on only when the command shows no error.
+
+   - If it prints a line, a release shipped the old fingerprint. Add `("v<N>", "<old>", ("<field>",))` at the end of `_EARLIER_PARAMETER_FINGERPRINTS`. If `RELEASED` in `tests/test_parameter_set_carry_over.py` does not list the old fingerprint, add it at the end of the set's row.
+   - If it prints nothing, no release shipped it. Add no entry. Add the field's name to the set's last entry, or do nothing more here when the set has no entry.
+
+   Fields added in one pull request go in one entry, such as `("<field>", "<other field>")`.
 6. In [PARAMETERS.md](../PARAMETERS.md), for each set, put the new fingerprint in the "File:" line and under "Fingerprints", with the new one for `Config()`. Add the old one at the end of the "Earlier parameter fingerprints, oldest first:" line, in backticks. Entries are separated by a comma and a space, and the first replaces "none". Skip that line when step 5 added no entry.
 7. Replace the old fingerprints that pin the current values, for the sets and for `Config()`:
    - `V1_FINGERPRINT` in `scripts/check_installed_wheel.py`.
    - `V1_FINGERPRINT` in `tests/test_parameter_sets.py`, `tests/test_parameter_set_binding.py`, and `tests/test_published_parameter_sets.py`, and `DEFAULT_FINGERPRINT` in the first.
    - The asserted fingerprints in `tests/test_parameter_identity.py`, `tests/test_verified_reliability_cap.py`, and `tests/test_check_installed_wheel.py`.
    - The example under [The loader](#the-loader) on this page, and step 4 of "Making a release" in [releasing.md](releasing.md).
-8. Leave the fingerprints that are history: `_EARLIER_PARAMETER_FINGERPRINTS`, `RELEASED`, `CHANGELOG.md` entries already there, `docs/plans/`, the table of pins from 1.0.0 above, and the evaluation's fingerprints in PARAMETERS.md. Leave the inputs of the tests that reject a malformed fingerprint too. `git grep <old>` then finds only these.
-9. Add the field to its kind's list in `tests/test_config_checks.py`, and to `CAPS` in `scripts/check_parameter_caps.py` (`None` for no move). A field with a cap also goes in the table under [Change caps](#change-caps). If the field is `None` by default or a small step breaks its range, give it a value in `_other_value` in `tests/test_parameter_identity.py`. An optional number field also needs one in `OPTIONAL_VALUES` in `tests/test_plain_numbers.py`. A mapping field also goes in `MAPPING_FIELDS` in `tests/test_config_immutable.py`.
+8. Leave the fingerprints that are history: `_EARLIER_PARAMETER_FINGERPRINTS`, `RELEASED`, `CHANGELOG.md` entries already there, `docs/plans/`, the table of pins from 1.0.0 above, and in PARAMETERS.md the "Earlier parameter fingerprints" lines and the evaluation's fingerprints. Leave the inputs of the tests that reject a malformed fingerprint too. `git grep <old>` then finds only these.
+9. Add the field to its kind's list in `tests/test_config_checks.py`, and to `CAPS` in `scripts/check_parameter_caps.py` (`None` for no move). A field with a cap also goes in the table under [Change caps](#change-caps). Give the field a value in `_other_value` in `tests/test_parameter_identity.py` when its default is not a bool, an int, or a float (`None` and every mapping included), or when a small step from the default breaks its range. An optional number field also needs one in `OPTIONAL_VALUES` in `tests/test_plain_numbers.py`. A mapping field also goes in `MAPPING_FIELDS` in `tests/test_config_immutable.py`.
 10. Run `python tests/test_api_surface.py` to record the new signature in `tests/api_surface.txt`.
 11. Replace the pins that hash the whole `Config` payload or hold its `fingerprint()`. Most also change in every release, with `Config.version`. Run the suite: each failing test prints the new value of the first pin it finds wrong. Take it only for the pins below, since any other failure is a real one, and repeat until they pass.
    - `Config.fingerprint()` pins: `tests/test_config_checks.py`, `tests/test_config_checks_review.py`, `tests/test_config_checks_review2.py`, `tests/test_config_float_override.py`, `tests/test_config_immutable.py`, `tests/test_exact_input_plain_unchanged.py`, `tests/test_float_summation.py`, `tests/test_int_config_overflow.py`, `tests/test_plain_numbers.py`, and `PIN_FINGERPRINT` in `tests/test_config_rebuilt_at_entry.py`.

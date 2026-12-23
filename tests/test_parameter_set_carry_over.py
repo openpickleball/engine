@@ -48,11 +48,17 @@ from open_engine import (
 ROOT = Path(__file__).resolve().parents[1]
 PARAMS_DIR = ROOT / "src" / "open_engine" / "params"
 
-# Every parameter fingerprint each set was released with, oldest first. The
-# first is the one it was published with. Written out here, so the engine's
-# own table cannot lose one unseen. Only append: a release adds its
-# fingerprint when a set's fingerprint changed (docs/releasing.md).
+# Every parameter fingerprint a release shipped each set with, oldest first.
+# Written out here, so the engine's own table cannot lose one unseen. A new
+# set starts with an empty row, since no release has shipped it yet. The pull
+# request for a release adds each set's current fingerprint when its row does
+# not end with it (docs/releasing.md). Only append.
 RELEASED: dict[str, tuple[str, ...]] = {"v1": ("f9149f3c38a01efc",)}
+
+# Labels a major version retired (rule 4 in docs/parameters.md). A retired
+# label is never published again. Its row in RELEASED, its entries in the
+# engine's table, and its PARAMETERS.md section stay.
+RETIRED: frozenset[str] = frozenset()
 
 # The value an added field had when a set was carried over, as to_dict()
 # writes it, for a field whose Config() default changed in a later release.
@@ -111,6 +117,10 @@ def carry_problems(
                 f" not to the earlier {fingerprint}"
             ]
         walked.append(fingerprint)
+    if not released:
+        if len(walked) == 1:
+            return []
+        return [f"{label}: no release shipped the set, so it can have no earlier fingerprint"]
     problems = [
         f"{label}: the released fingerprint {fingerprint} is not on record"
         for fingerprint in released
@@ -136,7 +146,7 @@ def _entries(label: str) -> list[Entry]:
 
 @pytest.mark.parametrize("label", Config.published_sets())
 def test_every_published_set_is_carried_over_by_the_rule(label: str) -> None:
-    assert label in RELEASED, f"add {label} and its fingerprint to RELEASED"
+    assert label in RELEASED, f"add {label} to RELEASED, with an empty row"
     assert (
         carry_problems(
             label,
@@ -150,12 +160,11 @@ def test_every_published_set_is_carried_over_by_the_rule(label: str) -> None:
     )
 
 
-def test_every_released_or_earlier_label_is_still_published() -> None:
-    # A new major version that retires a label (rule 4 in docs/parameters.md)
-    # removes its row from RELEASED and its entries from the engine's table.
-    # Its PARAMETERS.md section stays.
+def test_every_released_or_earlier_label_is_published_or_retired() -> None:
+    published = set(Config.published_sets())
     labels = {label for label, _, _ in config_module._EARLIER_PARAMETER_FINGERPRINTS}
-    assert labels | set(RELEASED) <= set(Config.published_sets())
+    assert labels | set(RELEASED) <= published | RETIRED
+    assert not RETIRED & published
 
 
 def test_no_fingerprint_is_on_record_twice() -> None:
@@ -317,6 +326,20 @@ def test_an_added_mapping_field_off_its_default_fails() -> None:
     values = {**first, "made_up_map": {"rally": 1.0, "side_out": 1.0}}
     assert _walk(values, [(first, ("made_up_map",))]) == [
         "v1: the added field made_up_map is not at its default"
+    ]
+
+
+def test_an_unreleased_set_is_carried_over_without_an_entry() -> None:
+    # Merged, then a field was added before any release shipped the set.
+    values = {**_first_v1(), "made_up_a": None}
+    assert _walk(values, [], []) == []
+
+
+def test_an_unreleased_set_with_an_entry_fails() -> None:
+    first = _first_v1()
+    values = {**first, "made_up_a": None}
+    assert _walk(values, [(first, ("made_up_a",))], []) == [
+        "v1: no release shipped the set, so it can have no earlier fingerprint"
     ]
 
 
