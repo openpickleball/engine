@@ -19,6 +19,7 @@ from ._errors import (
 )
 from ._version import __version__ as __version__
 from .engine import (
+    AssumedMatch,
     Config,
     EvaluationReport,
     ExternalRatingSnapshot,
@@ -37,6 +38,7 @@ from .engine import (
     RatingFormat,
     RatingState,
     RejectionReason,
+    ReliabilityPath,
     ReplayInfo,
     ReplayWithUpdates,
     ScaleFit,
@@ -57,6 +59,7 @@ from .engine import (
 from .winprob import calibrate_win_probability, game_win_probability, match_win_probability
 
 __all__ = [
+    "AssumedMatch",
     "Config",
     "ConfigError",
     "EvaluationError",
@@ -83,6 +86,7 @@ __all__ = [
     "RatingState",
     "ReferenceDateError",
     "RejectionReason",
+    "ReliabilityPath",
     "ReplayInfo",
     "ReplayWithUpdates",
     "ScaleFit",

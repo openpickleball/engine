@@ -58,6 +58,7 @@ READS: dict[str, Callable[[RatingEngine, str, RatingFormat], object]] = {
     "state": lambda e, pid, fmt: e.state(pid, fmt),
     "player_summary": lambda e, pid, fmt: e.player_summary(pid, fmt, as_of=AS_OF),
     "player_summary without as_of": lambda e, pid, fmt: e.player_summary(pid, fmt),
+    "reliability_path": lambda e, pid, fmt: e.reliability_path(pid, fmt),
     "predict_point_share": lambda e, pid, fmt: e.predict_point_share(
         (pid,) + ("syn-x",) * (fmt.team_size - 1),
         ("syn-y",) + ("syn-z",) * (fmt.team_size - 1),
@@ -87,6 +88,7 @@ UNKNOWN_READS: dict[str, Callable[[RatingEngine, str], object]] = {
     "state": lambda e, pid: e.state(pid, D),
     "player_summary": lambda e, pid: e.player_summary(pid, D, as_of=AS_OF),
     "player_summary without as_of": lambda e, pid: e.player_summary(pid, D),
+    "reliability_path": lambda e, pid: e.reliability_path(pid, D),
 }
 
 

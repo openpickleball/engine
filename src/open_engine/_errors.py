@@ -40,8 +40,8 @@ class PlayerError(OpenEngineError):
     """
     A player identity, account link, or external identity is not valid.
 
-    RatingEngine.state and player_summary also raise it for a rating_format
-    that is not a RatingFormat member.
+    RatingEngine.state, player_summary, and reliability_path also raise it
+    for a rating_format that is not a RatingFormat member.
     """
 
 
@@ -56,8 +56,9 @@ class EvaluationError(OpenEngineError):
     It covers argument types too: reliability for a state or field of the
     wrong type, and expected_point_share, the win probability functions,
     and calibrate_win_probability for a number that is not exactly an int
-    or float finite as a float, and expected_point_share for a scale of 0
-    or less.
+    or float finite as a float, expected_point_share for a scale of 0 or
+    less, and RatingEngine.reliability_path for a target that is not None
+    and not exactly an int or float from 0 to 100.
     """
 
 
@@ -69,11 +70,11 @@ class ReferenceDateError(OpenEngineError):
     """
     No usable reference date to measure inactivity and reliability at.
 
-    player_summary raises it when it gets no as_of and the engine was never
-    replayed, or when its as_of is not a plain date. replay,
-    replay_with_updates, and reliability raise it when their as_of is not a
-    plain date. A plain date is exactly a date: a datetime or a date
-    subclass is not one.
+    player_summary and reliability_path raise it when they get no as_of and
+    the engine was never replayed, or when their as_of is not a plain date.
+    replay, replay_with_updates, and reliability raise it when their as_of
+    is not a plain date. A plain date is exactly a date: a datetime or a
+    date subclass is not one.
     """
 
 

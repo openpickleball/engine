@@ -14,7 +14,8 @@ from datetime import date
 
 from ._config import Config, _require_config
 from ._errors import EvaluationError, InvalidMatchError, ReferenceDateError
-from ._model import Match, Player, RatingState
+from ._model import AssumedMatch, Match, Player, RatingState
+from ._types import MatchType
 from ._validation import _days_before, _is_plain_date, _is_plain_str, _number_broken, _type_name
 
 # ---------------------------------------------------------------------------
@@ -69,6 +70,19 @@ _RELIABILITY_PLACES = 1
 # connectivity cap rounded down and the verified-match cap below the
 # established threshold.
 _RELIABILITY_STEP = 0.1
+
+# The match RatingEngine.reliability_path assumes: league, best of 3 that
+# went to three games, to 11 when the config accepts a game to 11. Issue #197
+# sets it, so that every app states the same assumption. It is a declared
+# choice, not a calibrated one, and it changes no rating.
+_ASSUMED_MATCH_TYPE = MatchType.LEAGUE
+_ASSUMED_BEST_OF = 3
+_ASSUMED_GAMES = 3
+_ASSUMED_POINTS_TO = 11
+# The most assumed matches reliability_path counts. A config with a tiny
+# rd_shrink_per_match could need far more, and one of zero may never get
+# there. A larger count would not help a player.
+_PATH_MATCH_LIMIT = 1000
 
 
 def expected_point_share(team_a_rating: float, team_b_rating: float, scale: float) -> float:
@@ -142,9 +156,19 @@ def information_multiplier(match: Match, cfg: Config) -> float:
     game_length_weights[points_to] * (1 + game_count_bonus * (games - 1)),
     at most max_information_multiplier. See docs/model.md.
     """
-    length = cfg.game_length_weights[match.game_format.points_to]
-    count = 1.0 + cfg.game_count_bonus * (len(match.games) - 1)
+    return _information(match.game_format.points_to, len(match.games), cfg)
+
+
+def _information(points_to: int, games: int, cfg: Config) -> float:
+    """information_multiplier for a game length and a number of games."""
+    length = cfg.game_length_weights[points_to]
+    count = 1.0 + cfg.game_count_bonus * (games - 1)
     return min(cfg.max_information_multiplier, length * count)
+
+
+def _shrunk_rd(rd: float, effective_weight: float, cfg: Config) -> float:
+    """RD after one counted match, from the RD already grown for inactivity."""
+    return max(cfg.rd_min, rd * (1.0 - cfg.rd_shrink_per_match * effective_weight))
 
 
 def _actual_point_share(match: Match, cfg: Config) -> tuple[float, bool]:
@@ -168,10 +192,17 @@ def _actual_point_share(match: Match, cfg: Config) -> tuple[float, bool]:
     return actual, a_won
 
 
-def _rolling_unique_count(interactions: dict[str, date], on: date, window_days: int) -> int:
-    """The number of ids last seen on or after window_days before `on`."""
+def _in_window(interactions: dict[str, date], on: date, window_days: int) -> set[str]:
+    """The ids last seen on or after window_days before `on`."""
     cutoff = _days_before(on, window_days)
-    return sum(1 for last_seen in interactions.values() if last_seen >= cutoff)
+    return {other for other, last_seen in interactions.items() if last_seen >= cutoff}
+
+
+def _variety_count(state: RatingState, on: date, cfg: Config) -> int:
+    """Partners plus opponents in the diversity window; a player who was both counts twice."""
+    return len(_in_window(state.partners, on, cfg.diversity_window_days)) + len(
+        _in_window(state.opponents, on, cfg.diversity_window_days)
+    )
 
 
 def _latest(current: date | None, on: date) -> date:
@@ -263,11 +294,12 @@ def _reliability(state: RatingState, cfg: Config, as_of: date) -> float:
         rd = inflated_rd(state, as_of, cfg)
     except OverflowError:
         raise EvaluationError("rd is too large to compute reliability") from None
-    # See docs/model.md for the equation.
+    return _reliability_from(rd, _variety_count(state, as_of, cfg), cfg)
+
+
+def _reliability_from(rd: float, variety_count: int, cfg: Config) -> float:
+    """Reliability from RD at the reference date and _variety_count. See docs/model.md."""
     certainty = 1.0 - (rd - cfg.rd_min) / (cfg.rd_max - cfg.rd_min)
-    variety_count = _rolling_unique_count(
-        state.partners, as_of, cfg.diversity_window_days
-    ) + _rolling_unique_count(state.opponents, as_of, cfg.diversity_window_days)
     variety = min(1.0, variety_count / cfg.diversity_target)
     score = 100.0 * certainty * (_RELIABILITY_BASE_WEIGHT + _RELIABILITY_VARIETY_WEIGHT * variety)
     return round(max(0.0, min(100.0, score)), _RELIABILITY_PLACES)
@@ -286,6 +318,99 @@ def _shown_below(limit: float) -> float:
     if shown >= limit:
         shown = round(shown - _RELIABILITY_STEP, _RELIABILITY_PLACES)
     return max(0.0, shown)
+
+
+def _verified_capped(earned: float, verified_matches: int, cfg: Config) -> float:
+    """
+    earned with the verified match cap applied.
+
+    Below the verified minimum, reliability stays below the established
+    threshold (issue #164).
+    """
+    if verified_matches < cfg.established_min_verified_matches:
+        return min(earned, _shown_below(cfg.established_reliability_threshold))
+    return earned
+
+
+def _assumed_match(on: date, cfg: Config) -> tuple[AssumedMatch, float]:
+    """
+    The match reliability_path assumes on a date, and its unrounded weight.
+
+    points_to is 11 when cfg accepts a game to 11 in either scoring type,
+    else the shortest length it accepts. A config that accepts no game
+    format gives 11 and a weight of 0.0.
+    """
+    lengths = {points for _, points in cfg.allowed_game_formats}
+    points_to = _ASSUMED_POINTS_TO
+    weight = 0.0
+    if lengths:
+        if points_to not in lengths:
+            points_to = min(lengths)
+        # _compute's product, with the repeat factor of a match that is not
+        # self-reported.
+        information = _information(points_to, _ASSUMED_GAMES, cfg)
+        weight = cfg.match_weights[_ASSUMED_MATCH_TYPE] * 1.0 * information
+    assumed = AssumedMatch(
+        match_type=_ASSUMED_MATCH_TYPE,
+        best_of=_ASSUMED_BEST_OF,
+        games_played=_ASSUMED_GAMES,
+        points_to=points_to,
+        effective_weight=round(weight, _RESULT_PLACES),
+        played_on=on,
+    )
+    return assumed, weight
+
+
+def _missing_contacts(state: RatingState, on: date, team_size: int, cfg: Config) -> int:
+    """
+    The fewest new contacts one match can add to the state's variety on a date.
+
+    A match has team_size - 1 partner places and team_size opponent places,
+    filled by different people. A place adds nothing when a partner in the
+    window fills a partner place, or an opponent in the window an opponent
+    place. The min is the most places such people can fill at once.
+    """
+    partners = _in_window(state.partners, on, cfg.diversity_window_days)
+    opponents = _in_window(state.opponents, on, cfg.diversity_window_days)
+    places = 2 * team_size - 1
+    return places - min(
+        places,
+        len(partners) + team_size,
+        len(opponents) + team_size - 1,
+        len(partners | opponents),
+    )
+
+
+def _matches_to_reach(
+    target: float,
+    state: RatingState,
+    on: date,
+    effective_weight: float,
+    first_contacts: int,
+    later_contacts: int,
+    cfg: Config,
+) -> int | None:
+    """
+    The fewest matches on a date after which reliability is at least target, or None.
+
+    It steps the state as _apply_update does for a player who is not frozen:
+    RD grown to the date, then for each match one RD shrink, one more
+    verified match, and the new contacts (first_contacts for the first
+    match, later_contacts for each later one).
+    Reliability has the verified match cap and not the connectivity cap.
+    None means that no count up to _PATH_MATCH_LIMIT reaches the target. A
+    config that accepts no game format counts no match.
+    """
+    rd = inflated_rd(state, on, cfg)
+    contacts = _variety_count(state, on, cfg)
+    limit = _PATH_MATCH_LIMIT if cfg.allowed_game_formats else 0
+    for count in range(limit + 1):
+        earned = _reliability_from(rd, contacts, cfg)
+        if _verified_capped(earned, state.verified_matches_played + count, cfg) >= target:
+            return count
+        rd = _shrunk_rd(rd, effective_weight, cfg)
+        contacts += first_contacts if count == 0 else later_contacts
+    return None
 
 
 def _clone_state(state: RatingState) -> RatingState:

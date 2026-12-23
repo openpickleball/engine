@@ -435,6 +435,7 @@ LOOKUP_ROWS: list[tuple[str, Callable[[RatingEngine], object]]] = [
     ("player", lambda e: e.player(SubStr("syn-base"))),
     ("state", lambda e: e.state(SubStr("syn-base"), D)),
     ("player_summary", lambda e: e.player_summary(SubStr("syn-base"), D, AS_OF)),
+    ("reliability_path", lambda e: e.reliability_path(SubStr("syn-base"), D, AS_OF)),
     ("seed_provisional_rating", lambda e: e.seed_provisional_rating(SubStr("syn-a"), S)),
 ]
 

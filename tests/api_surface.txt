@@ -1,3 +1,12 @@
+dataclass AssumedMatch(object) init=True repr=True eq=True order=False unsafe_hash=False frozen=True
+    field match_type: MatchType
+    field best_of: int
+    field games_played: int
+    field points_to: int
+    field effective_weight: float
+    field played_on: date
+    __init__(self, match_type: MatchType, best_of: int, games_played: int, points_to: int, effective_weight: float, played_on: date) -> None
+
 dataclass Config(object) init=True repr=True eq=False order=False unsafe_hash=False frozen=True
     field version: str = <__version__>
     field params_version: str | None = None
@@ -221,6 +230,7 @@ class RatingEngine(object)
     def predict_point_share(self, team_a: Sequence[str], team_b: Sequence[str], rating_format: RatingFormat, scoring: ScoringType = ScoringType.SIDE_OUT) -> float
     def predict_win_probability(self, team_a: Sequence[str], team_b: Sequence[str], rating_format: RatingFormat, game_format: GameFormat, best_of: int = 1) -> float
     def record(self, match: Match, as_of [keyword_only]: date | None = None) -> MatchResult
+    def reliability_path(self, player_id: str, rating_format: RatingFormat, as_of: date | None = None, target: float | None = None) -> ReliabilityPath
     def seed_external_rating(self, player_id: str, rating_format: RatingFormat, snapshot: ExternalRatingSnapshot, replace_unplayed_seed [keyword_only]: bool = False) -> RatingState
     def seed_provisional_rating(self, player_id: str, rating_format: RatingFormat) -> RatingState
     def state(self, player_id: str, rating_format: RatingFormat) -> RatingState
@@ -272,6 +282,16 @@ enum RejectionReason(_StrEnum)
     DOUBLES_PARTNER_GAP = 'doubles_partner_gap'
     POSSIBLE_DUPLICATE = 'possible_duplicate'
     MATCH_NOT_COMPLETED = 'match_not_completed'
+
+dataclass ReliabilityPath(object) init=True repr=True eq=True order=False unsafe_hash=False frozen=True
+    field target: float
+    field verified_matches_needed: int
+    field matches_needed_new_contacts: int | None
+    field matches_needed_same_contacts: int | None
+    field contacts_for_full_variety: int
+    field connectivity_capped: bool
+    field assumed_match: AssumedMatch
+    __init__(self, target: float, verified_matches_needed: int, matches_needed_new_contacts: int | None, matches_needed_same_contacts: int | None, contacts_for_full_variety: int, connectivity_capped: bool, assumed_match: AssumedMatch) -> None
 
 dataclass ReplayInfo(object) init=True repr=True eq=True order=False unsafe_hash=False frozen=True
     field as_of: date

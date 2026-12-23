@@ -599,6 +599,62 @@ class PlayerSummary:
     parameter_fingerprint: str  # the config's parameter_fingerprint()
 
 
+@dataclass(frozen=True)
+class AssumedMatch:
+    """
+    The match every count in a ReliabilityPath assumes.
+
+    A league match, best of 3, that went to three games to 11, all on the
+    reference date. When the config accepts no game to 11, points_to is the
+    shortest game it accepts. A config that accepts no game format gives
+    points_to 11 and effective_weight 0.0.
+
+    See docs/behavior.md, "Reliability path".
+    """
+
+    match_type: MatchType
+    best_of: int
+    games_played: int
+    points_to: int
+    effective_weight: float  # rounded to 5 places, as MatchResult.effective_weight
+    played_on: date  # the reference date
+
+
+@dataclass(frozen=True)
+class ReliabilityPath:
+    """
+    What would raise a player's reliability to a target, in one format.
+
+    Each count is an estimate: the fewest matches like assumed_match, 0
+    included, that would bring PlayerSummary.reliability at the same
+    reference date to at least target, starting from the stored state, under
+    the assumption in docs/behavior.md, "Reliability path". A count is 0
+    when the player is already there. Otherwise it is None when no count up
+    to 1,000 gets there, or when the config accepts no game format. Real
+    matches have other weights and dates, and RD grows while a player is
+    inactive, so a real count can differ.
+
+    With new contacts, every other player in every match is a new contact.
+    With the same contacts, the first match adds the fewest new contacts it
+    can, none when known people can fill it, and later ones add none.
+
+    verified_matches_needed is what is left of the verified minimum that
+    PlayerSummary.established needs. It does not depend on target. When
+    connectivity_capped is True, the connectivity cap is below target and
+    both counts are None.
+
+    See docs/behavior.md, "Reliability path".
+    """
+
+    target: float  # the reliability asked for, 0-100
+    verified_matches_needed: int  # to Config.established_min_verified_matches
+    matches_needed_new_contacts: int | None  # None: not reached this way
+    matches_needed_same_contacts: int | None  # None: not reached this way
+    contacts_for_full_variety: int  # to Config.diversity_target
+    connectivity_capped: bool  # the cap, as displayed, holds the player below target
+    assumed_match: AssumedMatch
+
+
 _FORMAT_VALUES = frozenset(fmt.value for fmt in RatingFormat)
 
 
