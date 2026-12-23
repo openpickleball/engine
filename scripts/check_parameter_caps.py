@@ -98,7 +98,7 @@ def cap_problems(current: Mapping[str, object], candidate: Mapping[str, object])
 
     Both are Config.to_dict() output without the version labels. Each problem
     starts with the value it is about and a colon, such as "k_max:" or
-    "scale_by_scoring[rally]:".
+    "win_calibration_by_scoring[rally]:".
     """
     found: list[str] = []
     for name in sorted({*CAPS, *current, *candidate}):

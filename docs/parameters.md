@@ -141,7 +141,14 @@ The pull request that adds the field carries every published set over. It change
    ```
 
 4. Write each set's new fingerprint in its file's `parameter_fingerprint` and in its pair in `_PUBLISHED_PARAMETER_SETS`.
-5. Add `("v<N>", "<old>", ("<field>",))` for each set at the end of `_EARLIER_PARAMETER_FINGERPRINTS`. If the old fingerprint was never in a release (it is not in `RELEASED` in `tests/test_parameter_set_carry_over.py`), add no entry: add the field's name to the set's last entry instead.
+5. Add `("v<N>", "<old>", ("<field>",))` for each set at the end of `_EARLIER_PARAMETER_FINGERPRINTS`. Then check that the last release had the old fingerprint. Fetch the tags first:
+
+   ```bash
+   git fetch --tags origin && git show "$(git describe --tags --abbrev=0 --match 'v*' origin/main):src/open_engine/_config.py" | grep '"<old>"'
+   ```
+
+   - If it prints a line, the old fingerprint was released. If `RELEASED` in `tests/test_parameter_set_carry_over.py` does not list it, add it at the end of the set's row.
+   - If it prints nothing, the old fingerprint was never released. Add no entry: add the field's name to the set's last entry instead.
 6. In [PARAMETERS.md](../PARAMETERS.md), for each set, put the new fingerprint in the "File:" line and under "Fingerprints", with the new one for `Config()`. Add the old one at the end of the "Earlier parameter fingerprints, oldest first:" line, in backticks. Entries are separated by a comma and a space, and the first replaces "none". Skip that line when step 5 added no entry.
 7. Replace the old fingerprints that pin the current values, for the sets and for `Config()`:
    - `V1_FINGERPRINT` in `scripts/check_installed_wheel.py`.

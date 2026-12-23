@@ -65,10 +65,13 @@ Entry = tuple[str, str, tuple[str, ...]]
 # -- the walk back to the first published fingerprint ---------------------------
 
 
+def _text(value: object) -> str:
+    return json.dumps(value, sort_keys=True)
+
+
 def _hash(parameters: dict[str, object]) -> str:
     """The parameter fingerprint of a file's parameters object."""
-    text = json.dumps(parameters, sort_keys=True)
-    return hashlib.sha256(text.encode()).hexdigest()[:16]
+    return hashlib.sha256(_text(parameters).encode()).hexdigest()[:16]
 
 
 def carry_problems(
@@ -98,7 +101,8 @@ def carry_problems(
             if name not in values:
                 return [f"{label}: the added field {name} is not in the file"]
             value = values.pop(name)
-            if name not in defaults or json.dumps(value) != json.dumps(defaults[name]):
+            # As sorted JSON text: False and 0 differ, and a mapping's key order does not matter.
+            if name not in defaults or _text(value) != _text(defaults[name]):
                 return [f"{label}: the added field {name} is not at its default"]
         computed = _hash(values)
         if computed != fingerprint:
@@ -147,6 +151,9 @@ def test_every_published_set_is_carried_over_by_the_rule(label: str) -> None:
 
 
 def test_every_released_or_earlier_label_is_still_published() -> None:
+    # A new major version that retires a label (rule 4 in docs/parameters.md)
+    # removes its row from RELEASED and its entries from the engine's table.
+    # Its PARAMETERS.md section stays.
     labels = {label for label, _, _ in config_module._EARLIER_PARAMETER_FINGERPRINTS}
     assert labels | set(RELEASED) <= set(Config.published_sets())
 
@@ -168,7 +175,13 @@ def _first_v1() -> dict[str, object]:
     return {name: value for name, value in _parameters("v1").items() if name not in added}
 
 
-MADE_UP_DEFAULTS: dict[str, object] = {"made_up_a": None, "made_up_b": 0, "made_up_c": False}
+MADE_UP_DEFAULTS: dict[str, object] = {
+    "made_up_a": None,
+    "made_up_b": 0,
+    "made_up_c": False,
+    # In the order to_dict() gives, which is not the file's sorted order.
+    "made_up_map": {"side_out": 1.0, "rally": 0.5},
+}
 
 
 def _walk(
@@ -290,6 +303,20 @@ def test_an_added_field_off_its_default_fails(value: object) -> None:
     first = _first_v1()
     assert _walk({**first, "made_up_a": value}, [(first, ("made_up_a",))]) == [
         "v1: the added field made_up_a is not at its default"
+    ]
+
+
+def test_an_added_mapping_field_at_its_default_passes_in_any_key_order() -> None:
+    first = _first_v1()
+    values = {**first, "made_up_map": {"rally": 0.5, "side_out": 1.0}}
+    assert _walk(values, [(first, ("made_up_map",))]) == []
+
+
+def test_an_added_mapping_field_off_its_default_fails() -> None:
+    first = _first_v1()
+    values = {**first, "made_up_map": {"rally": 1.0, "side_out": 1.0}}
+    assert _walk(values, [(first, ("made_up_map",))]) == [
+        "v1: the added field made_up_map is not at its default"
     ]
 
 

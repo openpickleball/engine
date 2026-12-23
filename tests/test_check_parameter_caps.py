@@ -20,7 +20,8 @@ SCRIPT = ROOT / "scripts" / "check_parameter_caps.py"
 LABELS = {"version", "params_version"}
 
 # Moves past a cap that maintainers approved, as (label of the new set, the
-# value moved), such as ("v2", "k_max") or ("v2", "scale_by_scoring[rally]").
+# value moved), such as ("v2", "k_max") or
+# ("v2", "win_calibration_by_scoring[rally]").
 # The new set's PARAMETERS.md entry records the move, the evidence, and the
 # reason.
 APPROVED_MOVES: frozenset[tuple[str, str]] = frozenset()

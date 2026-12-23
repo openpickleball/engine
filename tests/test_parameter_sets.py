@@ -417,6 +417,21 @@ def test_the_published_table_repeats_no_label() -> None:
     assert len(_PUBLISHED_PARAMETER_SETS) == len(dict(_PUBLISHED_PARAMETER_SETS))
 
 
+def _in_label_order(labels: tuple[str, ...]) -> bool:
+    """True when the labels are in the order of their numbers, so v10 comes after v9."""
+    return list(labels) == sorted(labels, key=lambda label: int(label.removeprefix("v")))
+
+
+def test_the_published_sets_are_in_label_order() -> None:
+    # published_sets() promises it, and the change caps compare each set with the one before.
+    assert _in_label_order(Config.published_sets())
+
+
+def test_label_order_is_numeric() -> None:
+    assert _in_label_order(("v1", "v2", "v10"))
+    assert not _in_label_order(("v1", "v10", "v2"))
+
+
 def test_params_holds_only_json_files() -> None:
     assert sorted(p.suffix for p in PARAMS_DIR.iterdir()) == [".json"] * len(
         list(PARAMS_DIR.iterdir())

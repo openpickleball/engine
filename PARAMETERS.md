@@ -56,7 +56,7 @@ None: no OPEN rating has been published, so there is nothing to shift.
 - Parameter fingerprint on this engine: `f9149f3c38a01efc`. `Config().parameter_fingerprint()` is `1058623faf5d9367`.
 - The evaluation recorded `22b53a37587d6881` for v1 and `17f2981186edf96c` for `Config()`. It ran engine 0.3.0.dev0 at commit `e62468c508126ed46b5a26a82f175ba17dd78371`.
 
-The two pairs differ because the evaluation used the scheme before `parameter_fingerprint()`. That scheme hashed the package version, and its payload had no `params_version` key. `parameter_fingerprint()` leaves out both labels. The values are the same: hashing the file's `parameters` with `version` set to `"0.3.0.dev0"` gives `22b53a37587d6881` again, and a test checks it. The rating math has not changed between that commit and the engine that added v1.
+The evaluation's fingerprints differ from this engine's because it used the scheme before `parameter_fingerprint()`. That scheme hashed the package version, and its payload had no `params_version` key. `parameter_fingerprint()` leaves out both labels, and it covers any `Config` field added since. The values the evaluation used are the same: hashing the file's `parameters`, without any field added since v1 was published and with `version` set to `"0.3.0.dev0"`, gives `22b53a37587d6881` again, and a test checks it. The rating math has not changed between that commit and the engine that added v1.
 
 ### Evidence
 
