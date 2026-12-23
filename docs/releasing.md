@@ -60,7 +60,7 @@ GitHub runs the `release.yml` from the tagged commit. Someone who can push a tag
 
    If you tag a local commit instead (for example after pushing straight to `main`), push `main` first. A tag on a commit that is not yet on `main` fails the `main` check.
 
-   Push the tag with git, as above. Do not make it by publishing a release in the GitHub UI: that also starts the workflow, and `build` stops when a release already exists for the tag. Nothing has been published to TestPyPI or PyPI at that point. To recover, delete that release, keep its tag, and use "Re-run failed jobs" on the run. If the release was published with immutable releases on, its tag name cannot be used for a release again, even after you delete it, so ship the next version instead.
+   Push the tag with git, as above. Do not make it by publishing a release in the GitHub UI: that also starts the workflow, and `build` stops when a release already exists for the tag. See "If the GitHub release goes wrong".
 3. Watch the Release run. The `testpypi` approval request appears only after `build` succeeds. Before approving, check that the commit SHA of the run is the merged release commit on `main`.
 4. Check the project page at https://test.pypi.org/p/openpickleball-engine, then install the release from TestPyPI in a clean virtual environment outside the checkout and load a published parameter set. The package has no dependencies, so TestPyPI alone is enough:
 
@@ -73,13 +73,20 @@ GitHub runs the `release.yml` from the tagged commit. Someone who can push a tag
 6. Check the project page at https://pypi.org/p/openpickleball-engine, then run the same check against PyPI: the same command without `-i https://test.pypi.org/simple/`.
 7. Wait for `github-release` to finish. It creates the GitHub release, so do not create one by hand or attach files to it. Check that the release on the [Releases page](https://github.com/openpickleball/engine/releases) has the wheel, the sdist, and a `.sigstore.json` file for each, then run the commands in "Verifying a release". GitHub also lists two source code archives, which it makes itself and which have no bundle. A dev release or a release candidate is marked as a pre-release. The notes are short, and the title and notes can still be edited after publishing, with immutable releases on too.
 
-   If the job fails, PyPI already has the version, so do not tag again. Look at the Releases page first. If the release is published there with all four files, it is done. If a draft for the version is left over, delete it. Then use "Re-run failed jobs" on the run, not "Re-run all jobs". That works within 30 days of the run.
-
-   If someone published a release for the tag by hand after `build` ran, the job fails because that release exists. Delete it, keep its tag, and use "Re-run failed jobs". If it was published with immutable releases on, its tag name cannot be used again, so this version stays without a release from the workflow.
-
-   A rerun uses the `release.yml` of the tagged commit. If the job itself has a bug, rerunning cannot fix it. Fix the workflow, ship the next version, and leave this one without a GitHub release.
+   If the job fails, see "If the GitHub release goes wrong".
 
 A version can be uploaded only once. If a publish fails after the upload, or the build was wrong, bump to the next version and tag again: the next dev number for a dev release (`0.3.0.dev2`), the next candidate number for a release candidate (`1.0.0rc3`), or the next patch version for a final release (`0.3.1`). Do not move an existing tag.
+
+### If the GitHub release goes wrong
+
+Look at the [Releases page](https://github.com/openpickleball/engine/releases) before you change anything. "Re-run failed jobs" works within 30 days of the run. Do not use "Re-run all jobs" once TestPyPI has the version.
+
+- **The release is there with the wheel, the sdist, and both `.sigstore.json` files.** The workflow made it, and it is done. Do not delete it. If `build` failed because of it, someone reran a finished release: leave that run as it is.
+- **A release for the tag is there without those files.** Someone published it by hand.
+  - If it is marked as immutable, do not delete it: its tag name could not be used for a release again. If PyPI does not have the version yet, ship the next version instead. If PyPI has it, this version stays without a release from the workflow.
+  - If it is not immutable, delete the release, keep its tag, and use "Re-run failed jobs".
+- **There is only a draft for the version, and `github-release` failed.** Delete the draft and use "Re-run failed jobs".
+- **There is no release, and `github-release` failed.** Use "Re-run failed jobs". A rerun uses the `release.yml` of the tagged commit, so it cannot fix a bug in the job itself. In that case, fix the workflow, ship the next version, and leave this one without a GitHub release.
 
 ## Verifying a release
 
