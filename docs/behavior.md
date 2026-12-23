@@ -485,12 +485,12 @@ A score_from or anchor that is not None and not a plain date (a str, a datetime,
 Each prediction is a tuple of two items: a team's predicted chance to win, and whether that same team won. Both sources of chances fit:
 
 - `(p.win_probability, p.team_a_won)` for a `PrequentialPrediction`.
-- `(u.win_probability_a, team_a_won)` for a `MatchUpdate`. The update does not hold the result, so take `team_a_won` from the match.
+- `(u.win_probability_a, team_a_won)` for a `MatchUpdate`. The update does not hold the result, so take `team_a_won` from the match. Use one update per match: a mixed, men's, or women's doubles match gives two with the same `match_id` when its overall doubles update counts too, and using both counts the match twice. Grouping the updates of one `rating_format` at a time avoids that.
 
 It returns a tuple of `WinPredictionGroup`, lowest group first. The fields:
 
 - `lower` and `upper` are the group's edges, 0.1 apart. A chance is in the group when `lower <= chance < upper`, and the last group also takes 1.0. These are the edges the `evaluate` calibration bins use. The chance is not rounded first, so 0.29999 is in the group from 0.2 to 0.3.
-- `mean_predicted` is the average predicted chance in the group, and `win_rate` the share of its predictions whose team won. Neither is rounded. Round once, for display.
+- `mean_predicted` is the average predicted chance in the group, and `win_rate` the share of its predictions whose team won. Neither is rounded to a number of places. Round once, for display. Float rounding can still put `mean_predicted` on or just past an edge of its group: three chances of 0.7 give a `lower` of 0.7 and a `mean_predicted` of 0.6999999999999998. Identify a group by `lower`, not by its mean.
 - `count` is the number of predictions in the group.
 
 A group with no predictions is left out. A chance of None (as in `MatchUpdate`) or NaN (as in `PrequentialPrediction`) means the engine modeled none, and that prediction is skipped, so the counts add up to the number of predictions that have a chance. When none has one, the result is an empty tuple. The same predictions give the same groups in any order.
@@ -504,7 +504,7 @@ It reads the predictions once, into a list, before it checks any. Then it checks
 
 The engine cannot check where the predictions came from. The caller must:
 
-- Give each match once, for a team chosen without looking at the result. Giving both teams counts the match twice, and always giving the winner makes every win rate 1.0. Team A works when the result does not decide which team is listed first. So does the team with the lower chance, which gives an upset rate.
+- Give each match once, for a team chosen without looking at the result. Giving both teams counts the match twice, and always giving the winner makes every win rate 1.0. Team A works when the result does not decide which team is listed first. So does the team with the lower chance, which gives an upset rate, but when both chances are equal there is no such team. Settle that tie with a rule that does not look at the result, such as leaving the match out.
 - Use chances made before the match, from ratings that had not seen it.
 - Keep predictions made under different parameters apart. A table that mixes them describes neither set.
 - Decide how many predictions a group needs before it is shown. The function lists a group with one prediction, and its win rate is then that one match's result.
