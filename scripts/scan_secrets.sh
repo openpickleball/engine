@@ -19,10 +19,11 @@
 # - --ignore-gitleaks-allow ignores inline gitleaks:allow comments, and the
 #   explicit --config (only the default rules) wins over GITLEAKS_CONFIG and
 #   over a repository .gitleaks.toml. gitleaks still skips its default
-#   allowlisted paths, such as images, so review secret-looking content there.
-# - gitleaks matches only the text of the changes. It finds no key in a commit
-#   message, an author name, or a tag, and none in a UTF-16 file, whose NUL
-#   bytes split the text.
+#   allowlisted paths, such as images and lock files like poetry.lock, so
+#   review secret-looking content there.
+# - gitleaks matches the text of the changes and the paths of the changed
+#   files. It finds no key in a commit message, an author name, or a tag, and
+#   none in a file that git stores as UTF-16, whose NUL bytes split the text.
 # - gitleaks also skips the findings listed in a .gitleaksignore in the
 #   repository root, the reviewed list of false positives. The script prints
 #   its entries before the scan, so the log shows what was skipped.
