@@ -30,6 +30,20 @@ jobs:
             echo "::error::Tagged commit $GITHUB_SHA is not on main. Tag a commit that has been merged to main."
             exit 1
           fi
+      # Publishing a release in the GitHub UI with a new tag starts this workflow.
+      # github-release could not create its own release then, and would fail only
+      # after PyPI has the version. Listing makes "none" a success, so any API
+      # error fails the step.
+      - name: Check no GitHub release exists for the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          found="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name == env.TAG) | .html_url')"
+          if [ -n "$found" ]; then
+            echo "::error::A GitHub release for $TAG already exists: $found. Nothing was published in this run attempt. See \"Making a release\" in docs/releasing.md."
+            exit 1
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"

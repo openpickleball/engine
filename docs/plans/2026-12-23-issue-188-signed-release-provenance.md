@@ -11,9 +11,9 @@ Domain skills: none apply (no Django, API, UI, data, authentication, payments, o
 1. Every `v*` tag that reaches PyPI gets a GitHub release, created by `release.yml` from the same `dist` artifact that went to PyPI. Its assets are exactly the wheel, the sdist, and one Sigstore bundle for each, named `<asset>.sigstore.json`.
 2. Only the new job has `contents: write` and `attestations: write`. `id-token: write` is held by it and the two publish jobs, and by no other job. Every action is pinned by SHA with the version in a comment.
 3. The workflow works with immutable releases on: every asset is attached before the release is published, and nothing is added after.
-4. The workflow runs the documented verification on both files before it creates the release, so a release whose provenance does not verify is not published.
+4. The workflow runs the documented verification on both files before it creates the release, so a release whose provenance does not verify is not published. A release that already exists for the tag stops the workflow in `build`, before anything is published.
 5. The documented command succeeds for an untouched asset and fails for a modified one, another tag, or another workflow.
-6. The docs say how to verify a release asset, where Brad turns on immutable releases (this run may not), and what changes in the release steps. They say that releases up to 1.0.0 have no provenance: no existing release is touched.
+6. The docs say how to verify a release asset, where Brad turns on immutable releases (this run may not), and what changes in the release steps. They say that GitHub releases up to 1.0.0 have no provenance bundles: no existing release is touched.
 7. Scorecard's Signed-Releases check recognizes the bundles by their file extension.
 
 ## Facts checked
@@ -37,6 +37,8 @@ Domain skills: none apply (no Django, API, UI, data, authentication, payments, o
 
 ## Design
 
+`build` gets a step right after "Check tagged commit is on main": "Check no GitHub release exists for the tag". Publishing a release in the GitHub UI with a new `v*` tag starts the workflow, and `gh release create` would notice the clash only after the PyPI upload, which cannot be undone. The step lists the releases with `gh api --paginate` and fails if one has the tag. Listing, unlike `gh release view`, makes "none" a success, so every API error fails the step. It needs only the `contents: read` that `build` has. That token does not see drafts, and a release made after `build` ran is not caught.
+
 `github-release` has `needs: publish-pypi`, so a version rejected at either approval gets no release. It does not check out the repository. Permissions: `attestations: write`, `contents: write`, `id-token: write`. Steps:
 
 1. Download the `dist` artifact (same pinned action as the publish jobs).
@@ -59,7 +61,7 @@ Not chosen: attesting in the `build` job, which would give the job that runs the
 
 ## Risks
 
-- The job cannot run before a real tag. The tests run its two shell steps against a stub `gh`; signing, the uploads, and publishing are proven only by the first release.
+- The job cannot run before a real tag. The tests run the shell steps that call `gh` against a stub `gh`; signing, the uploads, and publishing are proven only by the first release.
 - It fails after PyPI already has the version. "Re-run failed jobs" reruns only this job on the same artifact. Check the Releases page first, and delete a leftover draft.
 - Someone who can push a `v*` tag can change `release.yml` on that commit, and what it signs still verifies. Provenance ties a file to a tag and its commit. It does not show that anyone approved it. The docs say so.
 
@@ -68,7 +70,8 @@ Not chosen: attesting in the `build` job, which would give the job that runs the
 `tests/test_release_workflow.py` reads `release.yml` as text (no YAML parser is a dev dependency), and skips when the file is absent, as in an unpacked sdist, which ships no `.github`. It covers:
 
 - criterion 2: the write permissions each job holds;
-- criteria 1, 3, and 4, by running the two shell steps with `bash -e` and a stub `gh` that records its arguments: both files are verified with the documented flags; a failed verification of either file fails the step; the release gets exactly four assets in one `gh release create` call with `--verify-tag`; `--prerelease` for `v1.1.0rc1`, `v1.1.0.dev1`, `v1.1.0a1`, and `v1.1.0b2`, and not for `v1.1.0` or `v1.1.0.post1`;
+- criteria 1, 3, and 4, by running the job's two shell steps with `bash -e` and a stub `gh` that records its arguments: both files are verified with the documented flags; a failed verification of either file fails the step; the release gets exactly four assets in one `gh release create` call with `--verify-tag`; `--prerelease` for `v1.1.0rc1`, `v1.1.0.dev1`, `v1.1.0a1`, and `v1.1.0b2`, and not for `v1.1.0` or `v1.1.0.post1`;
+- the check in `build`: it fails when a release has the tag and when `gh` fails, passes when there is none, and comes before the artifact upload;
 - the order: `github-release` needs `publish-pypi`.
 
-Live drive: `actionlint`; build the real `dist`, and run the two extracted steps on it with a stub `gh`; run the documented command with the real `gh` on a public release of another project that carries GitHub provenance, then on a modified copy, with another `--source-ref`, and with another `--signer-workflow`, and see only the first succeed. Create no release and no tag, and do not run `release.yml`.
+Live drive: `actionlint`; build the real `dist`, and run the two extracted steps on it with a stub `gh`; run the documented command with the real `gh` on a public release of another project that carries GitHub provenance, then on a modified copy, with another `--source-ref`, and with another `--signer-workflow`, and see only the first succeed. Run the check in `build` with the real `gh` against this repository, read-only: `v1.0.0` fails, a tag with no release passes, and a bad token fails. Create no release and no tag, and do not run `release.yml`.
