@@ -11,7 +11,6 @@ from collections.abc import Iterable, Mapping
 from datetime import date
 
 from ._config import Config
-from ._math import _latest
 from ._model import NetworkConnectivity, Player
 from ._types import RatingFormat
 from ._validation import _days_before
@@ -61,15 +60,18 @@ def _contact_graph(
     for pid in sorted(players):
         if rating_format in players[pid].ratings:
             graph[pid] = {}
-    for pid in sorted(graph):
+    for pid in graph:
         state = players[pid].ratings[rating_format]
+        row = graph[pid]
+        # Unsorted: each entry ends as the latest date, whatever the order.
         for contacts in (state.partners, state.opponents):
-            for other in sorted(contacts):
-                on = contacts[other]
+            for other, on in contacts.items():
                 if other == pid or other not in graph or on < cutoff:
                     continue
-                for a, b in ((pid, other), (other, pid)):
-                    graph[a][b] = _latest(graph[a].get(b), on)
+                # Both rows always hold the same date for the pair.
+                known = row.get(other)
+                if known is None or on > known:
+                    row[other] = graph[other][pid] = on
     return graph
 
 
@@ -84,15 +86,20 @@ def _link_contacts(
     """
     _network_connectivity's linking pass: join contacts into groups and tied players into pools.
 
-    Over each pair of ids in contact, in sorted order (u before v), it
-    joins them in network, then joins them in pools when they share at
-    least connectivity_min_shared_contacts contacts and each reached those
-    shared contacts on at least minimum_days distinct dates.
+    Over each pair of ids in contact (u before v) that is not yet in one
+    pool, it joins them in network, then joins them in pools when they
+    share at least connectivity_min_shared_contacts contacts and each
+    reached those shared contacts on at least minimum_days distinct dates.
+
+    The contacts of u are not sorted. Whether a pair ties depends only on
+    the graph, and each group's root is its smallest id, so the order of
+    the joins changes no group. A pair already in one pool is already in
+    one group too, so skipping it changes nothing.
     """
     for u in ids:
         row = graph[u]
-        for v in sorted(row):
-            if v <= u:
+        for v in row:
+            if v <= u or pools.find(u) == pools.find(v):
                 continue
             network.union(u, v)
             other = graph[v]
@@ -114,10 +121,12 @@ def _network_connectivity(
     """
     NetworkConnectivity of every player with a state in the format, and the largest group size.
 
-    Every loop runs over sorted ids, every group is a union-find with its
-    smallest id as root, and sets are read only for their sizes, so the
-    result depends only on the stored states, the config, and the
-    reference date.
+    Loops over players run over sorted ids. Loops over one player's
+    contacts are not sorted, and their order changes nothing: an entry
+    keeps the latest date, every group is a union-find with its smallest
+    id as root, and sets are read only for their sizes and for whether
+    all of their members pass a test. So the result depends only on the
+    stored states, the config, and the reference date.
     """
     cutoff = _days_before(reference, cfg.diversity_window_days)
     graph = _contact_graph(players, rating_format, cutoff)
