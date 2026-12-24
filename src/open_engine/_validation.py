@@ -18,19 +18,19 @@ from typing import TypeGuard, TypeVar, cast
 # - _is_plain_str: exactly a str. _is_id: exactly a str with a character that
 #   is not whitespace. _is_plain_date: exactly a date, not a datetime.
 # - _is_exact_int: exactly an int. _is_exact_number: exactly an int or a float.
-#   For a caller's value that no rebuild has converted.
+#   For a caller's raw value where a subclass is refused, and for
+#   _plain_number's result where one is accepted.
 # - _number_broken(name, value): why value is not exactly an int or a float
-#   that is finite as a float, or None. Its messages are the ones every
-#   exact number check raises (winprob._check_number among them).
-# - _plain_number(value): an int or float subclass as exactly int or float,
-#   and a value that only claims to be one as a marker that is neither. The
-#   predicates below use isinstance, so call them only on values that are
-#   already exactly int or float, by _plain_number or because json.loads
-#   made them.
-# - _is_config_number: an int (not bool), or a float, finite as a float.
-#   _is_config_whole: an int (not bool) that is also a config number.
-# - _is_whole_number: an int, not bool, of any size.
-# - _is_finite_number: an int, not bool, of any size, or a finite float.
+#   that is finite as a float, or None. For a raw value where a subclass is
+#   refused. Its callers (winprob._check_number among them) raise its message.
+# - _plain_number(value): an int or float subclass, other than a bool, as
+#   exactly int or float, and anything else as it is. Where a subclass is
+#   accepted, call it once and give its result to a number predicate, since
+#   each of them rejects a subclass and an object whose __class__ only claims
+#   a number.
+# - _is_config_number: exactly an int or a float, finite as a float.
+#   _is_config_whole: exactly an int that is also a config number.
+# - _is_finite_number: exactly an int, of any size, or exactly a finite float.
 
 
 def _type_name(value: object) -> str:
@@ -80,15 +80,15 @@ def _days_before(day: date, days: int) -> date:
     return date.fromordinal(min(max(1, day.toordinal() - days), _MAX_ORDINAL))
 
 
-def _is_config_number(value: object) -> bool:
+def _is_config_number(value: object) -> TypeGuard[int | float]:
     """
-    True for an int (not bool) or a float that is finite as a float.
+    True for exactly an int or a float (not a bool) that is finite as a float.
 
     Unlike _is_finite_number, an int too large to convert to a float is not
-    a number here. An int is judged by its own value, not by what a
-    subclass's __float__ says.
+    a number here. A subclass is not one either: _plain_number converts it
+    first.
     """
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if not _is_exact_number(value):
         return False
     try:
         return math.isfinite(_as_float(value))
@@ -97,25 +97,13 @@ def _is_config_number(value: object) -> bool:
 
 
 def _as_float(value: float) -> float:
-    """value as a plain float, from its own value, never a subclass's __float__."""
-    if isinstance(value, int):
+    """An exact int or float as a plain float."""
+    if type(value) is int:
         return int.__float__(value)
     return float.__float__(value)
 
 
 _N = TypeVar("_N")
-
-
-class _SpoofedNumber:
-    """Stands in for a value whose __class__ claims int or float but is not."""
-
-    __slots__ = ()
-
-    def __repr__(self) -> str:
-        return "<not a number>"
-
-
-_SPOOFED_NUMBER = _SpoofedNumber()
 
 
 def _plain_number(value: _N) -> _N:
@@ -125,9 +113,8 @@ def _plain_number(value: _N) -> _N:
     It tests the value's real type, not isinstance, which a __class__
     property can fool. A bool is returned as is, a real int subclass gives
     int.__int__(value), and a real float subclass float.__float__(value),
-    so a subclass's operators never reach the caller's checks. A value that
-    only claims to be an int or float is replaced with a marker that is
-    neither, so the caller's type check rejects it. Anything else is
+    so a subclass's operators never reach the caller's checks. Anything
+    else, an object whose __class__ only claims a number included, is
     returned as is, for the caller's type check to reject.
     """
     real = type(value)
@@ -137,18 +124,12 @@ def _plain_number(value: _N) -> _N:
         return cast(_N, int.__int__(cast(int, value)))
     if issubclass(real, float):
         return cast(_N, float.__float__(cast(float, value)))
-    if isinstance(value, (int, float)):
-        return cast(_N, _SPOOFED_NUMBER)
     return value
 
 
 def _is_config_whole(value: object) -> bool:
-    """True for an int (not bool) that is also a config number."""
-    return _is_whole_number(value) and _is_config_number(value)
-
-
-def _is_whole_number(value: object) -> TypeGuard[int]:
-    return isinstance(value, int) and not isinstance(value, bool)
+    """True for exactly an int (not a bool) that is also a config number."""
+    return _is_exact_int(value) and _is_config_number(value)
 
 
 def _is_plain_str(value: object) -> TypeGuard[str]:
@@ -166,18 +147,16 @@ def _is_id(value: object) -> TypeGuard[str]:
     return _is_plain_str(value) and bool(value.strip())
 
 
-def _is_finite_number(value: object) -> bool:
+def _is_finite_number(value: object) -> TypeGuard[int | float]:
     """
-    True for an int (not bool) or a finite float.
+    True for exactly an int (not a bool) or exactly a finite float.
 
     Every int is finite. math.isfinite would overflow on a huge int, so ints
     skip it and the seed rules' bounds reject out-of-range values instead.
     """
-    if isinstance(value, bool):
-        return False
-    if isinstance(value, int):
+    if type(value) is int:
         return True
-    return isinstance(value, float) and math.isfinite(value)
+    return type(value) is float and math.isfinite(value)
 
 
 def _is_plain_date(value: object) -> TypeGuard[date]:

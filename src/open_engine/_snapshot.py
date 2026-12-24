@@ -24,10 +24,10 @@ from ._seeds import (
 )
 from ._types import RatingFormat, _safe_shown
 from ._validation import (
+    _is_exact_int,
     _is_finite_number,
     _is_id,
     _is_plain_str,
-    _is_whole_number,
     _plain_number,
     _type_name,
 )
@@ -261,7 +261,7 @@ def _snap_opt_date(value: object, path: str) -> date | None:
 
 def _snap_number(value: object, path: str) -> float:
     value = _plain_number(value)
-    if isinstance(value, (int, float)) and _is_finite_number(value):
+    if _is_finite_number(value):
         return value
     raise SnapshotError(f"{path} must be a finite number (an int or float, not bool)")
 
@@ -272,7 +272,7 @@ _MAX_COUNT = 2**63 - 1
 
 def _snap_count(value: object, path: str) -> int:
     count = _plain_number(value)
-    if not _is_whole_number(count) or not 0 <= count <= _MAX_COUNT:
+    if not _is_exact_int(count) or not 0 <= count <= _MAX_COUNT:
         raise SnapshotError(f"{path} must be a nonnegative int no larger than 2**63 - 1")
     return count
 
@@ -353,7 +353,7 @@ def _snap_state_fields(value: object, path: str, cfg: Config) -> RatingState:
         raise SnapshotError(f"{path}.rd must be between rd_min and rd_max")
     imported = _plain_number(raw["initial_source_reliability"])
     if imported is not None:
-        if not isinstance(imported, (int, float)) or not _is_finite_number(imported):
+        if not _is_finite_number(imported):
             raise SnapshotError(
                 f"{path}.initial_source_reliability must be a finite number or null"
             )
