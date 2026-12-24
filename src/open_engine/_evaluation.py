@@ -180,8 +180,7 @@ def prequential_predictions(
 
     Returns:
         A list of PrequentialPrediction, one per eligible match that `record`
-        counts. Its win probabilities are NaN when the match's win_by is not
-        1 or 2, or the chance is too large to compute.
+        counts. Its win probabilities are NaN when none can be computed.
 
     Raises:
         EvaluationError: score_from, anchor, mode, scoring, or burn_in_matches

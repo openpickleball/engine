@@ -8,6 +8,7 @@ Config.from_dict's nested data. All ids are synthetic.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable
 from datetime import date
 
@@ -192,24 +193,6 @@ OVERFLOWS: list[tuple[str, Callable[[], object]]] = [
             date(2026, 1, 1),
         ),
     ),
-    (
-        "prequential at 600",
-        lambda: prequential_predictions(
-            [
-                Match(
-                    "syn-m1",
-                    ("syn-a",),
-                    ("syn-b",),
-                    ((600, 598),),
-                    date(2026, 3, 1),
-                    S,
-                    game_format=GameFormat(RALLY, 600, 2),
-                )
-            ],
-            cfg=_rally_600_config(),
-            burn_in_matches=0,
-        ),
-    ),
 ]
 
 
@@ -217,6 +200,23 @@ OVERFLOWS: list[tuple[str, Callable[[], object]]] = [
 def test_overflow_raises_evaluation_error(label: str, call: Callable[[], object]) -> None:
     with pytest.raises(EvaluationError, match="too large to compute"):
         call()
+
+
+def test_overflow_in_a_prediction_gives_nan_chances() -> None:
+    # prequential_predictions keeps the match without a chance (issue #221).
+    match = Match(
+        "syn-m1",
+        ("syn-a",),
+        ("syn-b",),
+        ((600, 598),),
+        date(2026, 3, 1),
+        S,
+        game_format=GameFormat(RALLY, 600, 2),
+    )
+    (prediction,) = prequential_predictions([match], cfg=_rally_600_config(), burn_in_matches=0)
+    assert prediction.expected == 0.5
+    assert math.isnan(prediction.win_probability_raw)
+    assert math.isnan(prediction.win_probability)
 
 
 # -- N: Config.from_dict nested data ----------------------------------------------

@@ -37,6 +37,7 @@ Not chosen:
 
 - `src/open_engine/_evaluation.py`: the change above, the comment on `PrequentialPrediction`'s win probabilities (NaN when `win_by` is not 1 or 2, or the chance is too large to compute), and the `prequential_predictions` and `fit_win_calibration` docstrings where they say when a chance is modeled.
 - `tests/test_evaluation_unmodeled_rows.py`: new, see Proof.
+- `tests/test_exact_input_review2.py`: its "prequential at 600" case expected `EvaluationError` for a counted match whose chance is too large to compute. That is the outcome this issue changes, so the case becomes a test that the prediction has NaN chances.
 - `docs/behavior.md`: "Prequential predictions" (the order of the steps, a rejected row gets no win probability work, when a chance is NaN and that the match is still scored on point share), the `EvaluationError` bullet (the four functions do not raise for a chance too large to compute), and "`fit_win_calibration`" (which predictions are skipped).
 - `docs/model.md`: "Prequential predictions" and "Win calibration fit", for the same facts and the renamed function.
 - `CHANGELOG.md`: a "Fixed" entry under `[Unreleased]`. It says that a caller who relied on the error now gets a prediction with NaN, and that no other output changes.
