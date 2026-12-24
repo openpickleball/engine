@@ -31,6 +31,7 @@ from ._validation import (
     _plain_number,
     _type_name,
 )
+from ._version import __version__
 
 # ---------------------------------------------------------------------------
 # Snapshots
@@ -1337,12 +1338,20 @@ def _snap_header(
     """
     calculated_as_of and replay_info, after the version and config checks.
 
-    In order: engine_version is a str, config_version and
-    config_fingerprint are strs equal to cfg's, then calculated_as_of,
+    In order: engine_version is a str equal to __version__, config_version
+    and config_fingerprint are strs equal to cfg's, then calculated_as_of,
     then replay_info, whose params_version and parameter_fingerprint must
     equal cfg's.
+
+    A rating rule can change between engine versions while the Config and
+    its fingerprints stay the same, so only engine_version shows it.
     """
-    _snap_str(raw["engine_version"], "snapshot.engine_version")
+    engine_version = _snap_str(raw["engine_version"], "snapshot.engine_version")
+    if engine_version != __version__:
+        raise SnapshotError(
+            f"snapshot.engine_version {engine_version!r} does not match this engine "
+            f"({__version__!r}): run a full replay to make a new snapshot"
+        )
     config_version = _snap_str(raw["config_version"], "snapshot.config_version")
     if config_version != cfg.version:
         raise SnapshotError(

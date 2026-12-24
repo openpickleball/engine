@@ -328,13 +328,12 @@ class RatingEngine:
         invariants, not authenticity.
 
         Args:
-            snapshot: to_snapshot() output, or json.loads of its text.
+            snapshot: to_snapshot() output, or json.loads of its text. Its
+                engine_version must equal this engine's, whatever cfg is.
             cfg: The Config the snapshot was taken under (default Config()): its
                 version and fingerprint must equal the snapshot's, and its
                 params_version and parameter_fingerprint() replay_info's. The
                 engine keeps a copy of cfg rebuilt from its field values.
-                The engine version that wrote the snapshot is not checked: after
-                an engine upgrade, run a full replay instead.
 
         Returns:
             The rebuilt RatingEngine.
