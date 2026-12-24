@@ -14,6 +14,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from helpers import PIN_VERSION
 from open_engine import (
     Config,
     ConfigError,
@@ -418,6 +419,6 @@ MAIN_FINGERPRINTS = [
 
 @pytest.mark.parametrize(("changes", "fingerprint"), MAIN_FINGERPRINTS)
 def test_fingerprints_match_main(changes: dict[str, object], fingerprint: str) -> None:
-    cfg = Config(**changes)  # type: ignore[arg-type]
+    cfg = Config(version=PIN_VERSION, **changes)  # type: ignore[arg-type]
     assert cfg.fingerprint() == fingerprint
     assert Config.from_dict(json.loads(json.dumps(cfg.to_dict()))) == cfg

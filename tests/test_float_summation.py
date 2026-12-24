@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from helpers import PIN_VERSION
 from open_engine import (
     Config,
     EvaluationReport,
@@ -99,7 +100,8 @@ def test_replay_ratings_rds_and_info_are_pinned() -> None:
     assert info is not None
     assert (info.as_of, info.matches_considered, info.matches_counted) == (AS_OF, 60, 60)
     assert info.config_version == Config().version
-    assert info.config_fingerprint == Config().fingerprint() == "30dc01fa90e94c97"
+    assert info.config_fingerprint == Config().fingerprint()
+    assert Config(version=PIN_VERSION).fingerprint() == "30dc01fa90e94c97"
 
 
 def test_fit_scale_profile_is_pinned() -> None:

@@ -7,6 +7,7 @@ from datetime import date
 
 import pytest
 
+from helpers import PIN_VERSION
 from open_engine import Config, ConfigError, Match, MatchType, RatingEngine, RatingFormat
 
 K_PRODUCT_MESSAGE = (
@@ -56,6 +57,7 @@ def test_the_k_product_uses_the_int_value_not_its_float() -> None:
 def test_an_in_range_int_whose_float_lies_keeps_main_fingerprint_and_ratings() -> None:
     two = _FloatLies(2)
     cfg = Config(
+        version=PIN_VERSION,
         k_max=two,
         match_weights={
             MatchType.TOURNAMENT: two,

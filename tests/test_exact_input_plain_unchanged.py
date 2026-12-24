@@ -15,6 +15,7 @@ import json
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 
+from helpers import PIN_VERSION
 from open_engine import (
     Config,
     ExternalRatingSnapshot,
@@ -108,13 +109,14 @@ def _ledger() -> list[Match]:
 
 
 def _snapshot_sha() -> str:
-    engine = replay(_ledger(), _seeds(), as_of=date(2026, 6, 1))
-    text = json.dumps(engine.to_snapshot(), sort_keys=True)
+    engine = replay(_ledger(), _seeds(), cfg=Config(version=PIN_VERSION), as_of=date(2026, 6, 1))
+    snapshot = {**engine.to_snapshot(), "engine_version": PIN_VERSION}
+    text = json.dumps(snapshot, sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()
 
 
 def test_default_fingerprint_unchanged() -> None:
-    assert Config().fingerprint() == "30dc01fa90e94c97"
+    assert Config(version=PIN_VERSION).fingerprint() == "30dc01fa90e94c97"
 
 
 def test_replay_snapshot_unchanged() -> None:

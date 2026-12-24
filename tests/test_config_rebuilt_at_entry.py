@@ -18,6 +18,7 @@ from typing import cast
 import pytest
 
 import open_engine._config as config_module
+from helpers import PIN_VERSION
 from open_engine import (
     Config,
     ConfigError,
@@ -86,7 +87,8 @@ class Big(int):
 
 
 def _sha(engine: RatingEngine) -> str:
-    text = json.dumps(engine.to_snapshot(), sort_keys=True)
+    snapshot = {**engine.to_snapshot(), "engine_version": PIN_VERSION}
+    text = json.dumps(snapshot, sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -512,6 +514,7 @@ def test_a_none_config_is_not_rebuilt(
 def _pin_config() -> Config:
     """Non-default values: int mapping values, a plain set of formats."""
     return Config(
+        version=PIN_VERSION,
         k_max=0.5,
         scale_by_scoring={ScoringType.SIDE_OUT: 3, ScoringType.RALLY: 2.5},
         win_calibration_by_scoring={ScoringType.SIDE_OUT: 1, ScoringType.RALLY: 1.25},

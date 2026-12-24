@@ -12,6 +12,7 @@ from datetime import date
 
 import pytest
 
+from helpers import PIN_VERSION
 from open_engine import (
     Config,
     ConfigError,
@@ -102,7 +103,10 @@ def _deltas(cfg: Config, points: int) -> tuple[bool, dict[str, float]]:
 
 
 def test_format_points_with_an_overridden_int_keep_their_value() -> None:
-    cfg = Config(allowed_game_formats=frozenset({(ScoringType.RALLY, _IntOver(11))}))
+    cfg = Config(
+        version=PIN_VERSION,
+        allowed_game_formats=frozenset({(ScoringType.RALLY, _IntOver(11))}),
+    )
     assert [points for _, points in cfg.allowed_game_formats] == [11]
     assert all(type(points) is int for _, points in cfg.allowed_game_formats)
     # Measured on origin/main (3845bec). Re-pinned in issue #155 when params_version
@@ -114,6 +118,7 @@ def test_format_points_with_an_overridden_int_keep_their_value() -> None:
 
 def test_a_game_length_key_with_an_overridden_int_keeps_its_value() -> None:
     cfg = Config(
+        version=PIN_VERSION,
         game_length_weights={_IntOver(11): 1.5, 15: 1.1, 21: 1.2},
         allowed_game_formats=frozenset({(ScoringType.RALLY, 11)}),
     )

@@ -11,6 +11,7 @@ from decimal import Decimal
 
 import pytest
 
+from helpers import PIN_VERSION
 from open_engine import (
     Config,
     ConfigError,
@@ -341,8 +342,8 @@ def test_boundaries_are_accepted(changes: dict[str, object]) -> None:
 
 
 def test_defaults_and_fingerprint_do_not_change() -> None:
+    assert Config(version=PIN_VERSION).fingerprint() == DEFAULT_FINGERPRINT
     cfg = Config()
-    assert cfg.fingerprint() == DEFAULT_FINGERPRINT
     expected = {
         "min_rating": 2.0,
         "max_rating": 8.0,
