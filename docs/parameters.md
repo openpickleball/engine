@@ -69,6 +69,8 @@ When a new parameter set goes live, authoritative ratings are rebuilt by a full 
 
 Before a re-rate goes live, the shift by percentile is published: the old ratings against the new ones on the same ledger. For v1 no shift report is needed, because no OPEN rating has been published, so there is nothing to shift.
 
+A release that changes a rating rule, so that the same ledger and config can give other ratings, follows the same rule: a full replay, and a published shift by percentile before the re-rate goes live. A security fix may go live first, with the report published after it. No report is needed while no OPEN rating has been published.
+
 ## Evidence each new set needs
 
 A new set needs two things, both produced by the evaluation outside this repository, since it reads real match data:
@@ -115,7 +117,7 @@ Adding, removing, or renaming a `Config` field changes every parameter fingerpri
 
 1. **When a set carries over.** A release may add a `Config` field only with a default that leaves every output unchanged: for the same input, every rating, RD, K, prediction, evaluation, calibration fit, and label is the same as without the field. Only the config itself and its fingerprints differ.
 2. **What happens to the set.** Each published set keeps its label. Its file gains the new field at that default, no other value changes, and its new parameter fingerprint is recorded. The earlier fingerprint stays on record for good, in PARAMETERS.md and in the engine's table.
-3. **What it means for ratings.** Every fingerprint on record for a label names the same published values. So the carry-over itself needs no re-rate and no shift report for a rating stored with an earlier one. A release that also changes a rating rule needs a full replay.
+3. **What it means for ratings.** Every fingerprint on record for a label names the same published values. So the carry-over itself needs no re-rate and no shift report for a rating stored with an earlier one. A release that also changes a rating rule follows [the rule for existing ratings](#existing-ratings-when-a-set-changes).
 4. **What never carries over.** Removing or renaming a field, or changing how a value is written, needs a new major version. The old label is retired and never reused, and the values continue only under a new label with its own register entry. A field whose default would change an output is not added that way: add it with a default that changes nothing, then turn it on in a new set.
 
 What it means for a pin from release 1.0.0 once a later release has carried v1 over:
