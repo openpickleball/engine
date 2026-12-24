@@ -356,8 +356,10 @@ P   = 1 / (1 + exp(-a * ln(p_c / (1 - p_c))))
 
 **Prequential predictions** (`prequential_predictions`, `_prequential`, `_prediction`). Each match's expected point share comes from ratings that have not seen it, then the match is recorded. A match is predicted when it is completed, every player's state in the format (stored, or the starting state `record` would use) has an `initial_source_date` or at least `burn_in_matches` counted matches, its scoring matches `scoring` when given, and it is on or after `score_from` when given. A prediction is kept only when `record` then counts the match, and only then is its win probability computed, from the share read before the match. Both win probabilities are NaN when `win_by` is not 1 or 2, or when the chance is too large to compute. This eligibility rule is separate from `PlayerSummary.established`.
 
-- `"live"` mode records every match in ledger order in one engine.
-- `"scheduled"` mode mirrors production. Replay dates are `anchor + k * cfg.replay_interval_days`. `_prequential_windows` assigns each match to window k, the latest replay date strictly before its own date. `_prequential` then, for each window with a match on or after `score_from` (every window when it is not set), predicts that window's matches from a replay to that date and records them live in ledger order; an earlier window is skipped, and its rows enter only the later replays.
+- `"live"` mode means that every match is recorded in ledger order in one engine.
+- `"scheduled"` mode means what production does. Replay dates are `anchor + k * cfg.replay_interval_days`. Each match is predicted from a replay to the latest replay date strictly before its own date, then the matches after that date recorded live in ledger order.
+
+Both modes give the same predictions, whatever `anchor` and `replay_interval_days` are, because a match moves ratings the same way in a replay as live. So `_prequential` makes one pass over the ledger for both.
 
 **Evaluation report** (`evaluate`, `_scored_pairs`, `_report_from_predictions`). Each prediction gives a pair, both rounded to 5 places as in `MatchResult`:
 
@@ -427,7 +429,7 @@ Every `Config` field the math reads, with its default. Status says what the defa
 | `category_feeds_parent` | True | Category matches also update overall doubles, categories start from it, and all doubles formats share one self-reported repeat count. | Declared |
 | `max_singles_rating_gap` | None (off) | Reject a singles match with a larger rating gap. | Declared |
 | `max_doubles_partner_gap` | None (off) | Reject a doubles match with a larger gap between partners. | Declared |
-| `replay_interval_days` | 7 | The published replay schedule, and the window in scheduled evaluation. | Declared |
+| `replay_interval_days` | 7 | The published replay schedule, and the window that scheduled evaluation stands for. It changes no prediction. | Declared |
 | `diversity_window_days` | 365 | Window for reliability variety and connectivity. | Label |
 | `diversity_target` | 12 | Partners plus opponents for full variety. | Label |
 | `established_reliability_threshold` | 60.0 | Reliability needed for `established`; below the verified minimum, the shown reliability stays under it. | Label |

@@ -75,9 +75,7 @@ def _days_before(day: date, days: int) -> date:
     is compared inclusively (a date on it is in the window), so a first date
     at date.min, or a last date at date.max, keeps every date on that side,
     as one past it would: no result changes. A negative `days` moves forward
-    and stops at date.max. Two callers move forward: the self-reported repeat
-    window, which can reach that bound, and a scheduled window's grid date,
-    which is always before a match date and so never does.
+    and stops at date.max. Only the self-reported repeat window moves forward.
     """
     return date.fromordinal(min(max(1, day.toordinal() - days), _MAX_ORDINAL))
 
