@@ -499,8 +499,7 @@ def _check_inherited_live_updates(
     played parent has set and never moves back. This engine no longer
     creates an unplayed state with a nonzero count (issue #112): only an
     earlier release's seed_provisional_rating did. The unplayed rules
-    accept such a state as that release stored it, so its snapshots still
-    load.
+    accept such a state in the form that release stored.
     """
     for fmt in sorted(states, key=lambda f: f.value):
         inherited = states[fmt].inherited_live_updates
