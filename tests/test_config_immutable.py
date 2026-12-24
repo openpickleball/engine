@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from helpers import PIN_VERSION
 from open_engine import Config, ConfigError, MatchType, ScoringType
 
 DEFAULT_FINGERPRINT = "30dc01fa90e94c97"
@@ -71,7 +72,7 @@ def test_mapping_fields_cannot_be_mutated(name: str, mutation: str) -> None:
 
 
 def test_issue_reproduction_raises_and_keeps_the_fingerprint() -> None:
-    cfg = Config()
+    cfg = Config(version=PIN_VERSION)
     with pytest.raises(TypeError):
         cfg.match_weights[MatchType.LEAGUE] = 9  # type: ignore[index]
     assert cfg.fingerprint() == DEFAULT_FINGERPRINT
@@ -110,7 +111,7 @@ def test_mapping_fields_need_a_mapping(name: str, value: object) -> None:
 
 
 def test_default_fingerprint_is_unchanged() -> None:
-    assert Config().fingerprint() == DEFAULT_FINGERPRINT
+    assert Config(version=PIN_VERSION).fingerprint() == DEFAULT_FINGERPRINT
 
 
 def test_mapping_insertion_order_does_not_change_the_config() -> None:
@@ -239,7 +240,7 @@ def test_round_trip_keeps_equality_and_fingerprint(make: Callable[[], Config]) -
 
 
 def test_to_dict_returns_a_new_dict_each_call() -> None:
-    cfg = Config()
+    cfg = Config(version=PIN_VERSION)
     data = cfg.to_dict()
     data["k_min"] = 0.5
     data["match_weights"]["league"] = 9  # type: ignore[index]

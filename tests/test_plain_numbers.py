@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from helpers import PIN_VERSION
 from open_engine import (
     Config,
     ConfigError,
@@ -229,11 +230,11 @@ def test_bool_is_still_rejected(changes: dict[str, object], message: str) -> Non
 
 
 def test_plain_fingerprint_is_unchanged() -> None:
-    assert Config().fingerprint() == PLAIN_FINGERPRINT
+    assert Config(version=PIN_VERSION).fingerprint() == PLAIN_FINGERPRINT
 
 
 def test_instance_dataclass_fields_does_not_change_the_fingerprint() -> None:
-    cfg = Config()
+    cfg = Config(version=PIN_VERSION)
     object.__setattr__(cfg, "__dataclass_fields__", {})
     assert cfg.fingerprint() == PLAIN_FINGERPRINT
 
@@ -244,7 +245,7 @@ class _ExtendedConfig(Config):
 
 
 def test_subclass_fields_do_not_change_the_fingerprint() -> None:
-    assert _ExtendedConfig().fingerprint() == PLAIN_FINGERPRINT
+    assert _ExtendedConfig(version=PIN_VERSION).fingerprint() == PLAIN_FINGERPRINT
 
 
 # ---------------------------------------------------------------------------

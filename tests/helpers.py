@@ -18,6 +18,10 @@ from open_engine import (
     RatingState,
 )
 
+# The version label the pinned fingerprints and snapshot digests were computed
+# with. It is not the package version, and a release does not change it.
+PIN_VERSION = "1.0.0"
+
 
 def store_state(engine: RatingEngine, player_id: str, rating_format: RatingFormat) -> RatingState:
     """
