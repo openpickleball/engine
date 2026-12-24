@@ -23,6 +23,7 @@ from ._types import (
     RatingFormat,
     _enum_shown,
     _game_format_broken,
+    _game_format_shape_broken,
     _is_member,
     _StrEnum,
 )
@@ -367,15 +368,47 @@ def _require_plain_match(match: object) -> None:
 _MATCH_FIELD_NAMES = frozenset(f.name for f in fields(Match))
 
 
-def _validate_match(match: Match) -> None:
+def _checked_copy(match: Match) -> Match:
     """
-    Check that match is a Match itself, then validate it; InvalidMatchError if not.
+    A validated copy of match that shares nothing with it that can change in place.
 
-    The type check comes first, so a subclass's own validate never runs and
-    an instance __dict__ that holds anything but the fields raises.
+    RatingEngine.record and _ledger get each row they use from here.
+
+    Raises InvalidMatchError unless match is a Match itself and valid. The
+    type check comes first, so a subclass's own validate never runs and an
+    instance __dict__ that holds anything but the fields raises.
+
+    The copy has its own GameFormat, and its own list or set wherever
+    games, a game, or confirmed_by is one. Container types stay the same,
+    since digests tag them. Types are tested exactly, by identity. While
+    the copy is made, a value of any other type is kept as it is, and
+    Match.validate then rejects the copy with its own message. A
+    game_format that was not copied is never accepted, whatever
+    Match.validate finds.
     """
     _require_plain_match(match)
-    Match.validate(match)
+    own = object.__new__(Match)
+    held = vars(own)
+    held.update(vars(match))
+    games = held.get("games")
+    if type(games) is list:
+        held["games"] = [list(game) if type(game) is list else game for game in games]
+    elif type(games) is tuple and any(type(game) is list for game in games):
+        held["games"] = tuple(list(game) if type(game) is list else game for game in games)
+    confirmed_by = held.get("confirmed_by")
+    if type(confirmed_by) is set:
+        held["confirmed_by"] = set(confirmed_by)
+    game_format = held.get("game_format")
+    problem = _game_format_shape_broken(game_format)
+    if problem is None:
+        own_format = object.__new__(GameFormat)
+        vars(own_format).update(vars(game_format))
+        held["game_format"] = own_format
+    Match.validate(own)
+    # A format that was not copied is never accepted.
+    if problem is not None:
+        raise InvalidMatchError(problem)
+    return own
 
 
 _UTC_MIN = datetime.min.replace(tzinfo=UTC)

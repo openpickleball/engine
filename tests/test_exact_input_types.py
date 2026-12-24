@@ -8,7 +8,9 @@ are synthetic.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
@@ -550,15 +552,17 @@ def test_fit_bounds_exact_number(
 
 
 def test_fit_scale_does_not_use_dataclasses_replace(monkeypatch: pytest.MonkeyPatch) -> None:
-    import open_engine._math as math_module
-
-    original = math_module.replace
+    original = dataclasses.replace
 
     def guarded(obj: object, /, **changes: object) -> object:
         assert not isinstance(obj, Config), "fit_scale built a trial with dataclasses.replace"
         return original(obj, **changes)  # type: ignore[type-var]
 
-    monkeypatch.setattr(math_module, "replace", guarded)
+    monkeypatch.setattr(dataclasses, "replace", guarded)
+    for name, module in list(sys.modules.items()):
+        if name.startswith("open_engine."):
+            for held in [key for key, value in vars(module).items() if value is original]:
+                monkeypatch.setattr(module, held, guarded)
     fit = fit_scale(_small_ledger(), burn_in_matches=1, tolerance=0.5)
     assert fit.scoring == "side_out"
 

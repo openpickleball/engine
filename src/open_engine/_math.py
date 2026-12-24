@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
-from dataclasses import replace
 from datetime import date
 
 from ._config import Config, _require_config
@@ -414,11 +413,30 @@ def _matches_to_reach(
 
 
 def _clone_state(state: RatingState) -> RatingState:
-    """A copy of state with its own partners and opponents dicts."""
-    return replace(
-        state,
+    """
+    A copy of state with its own partners and opponents dicts.
+
+    It names every field, which is faster than dataclasses.replace. A new
+    RatingState field goes here too: test_clone_state_copies_every_field
+    fails until it does.
+    """
+    return RatingState(
+        rating=state.rating,
+        rd=state.rd,
+        matches_played=state.matches_played,
+        last_played=state.last_played,
+        rd_as_of=state.rd_as_of,
+        initial_rating=state.initial_rating,
+        initial_source=state.initial_source,
+        initial_source_date=state.initial_source_date,
+        initial_source_reliability=state.initial_source_reliability,
+        initial_external_player_id=state.initial_external_player_id,
+        initial_evidence_reference=state.initial_evidence_reference,
+        live_updates_since_replay=state.live_updates_since_replay,
         partners=dict(state.partners),
         opponents=dict(state.opponents),
+        inherited_live_updates=state.inherited_live_updates,
+        verified_matches_played=state.verified_matches_played,
     )
 
 

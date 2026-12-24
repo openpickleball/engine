@@ -61,7 +61,7 @@ from ._model import (
     RejectionReason,
     ReliabilityPath,
     ReplayInfo,
-    _validate_match,
+    _checked_copy,
 )
 from ._seeds import (
     _RESERVED_SOURCE_PREFIX,
@@ -1030,13 +1030,25 @@ class RatingEngine:
         See docs/behavior.md, "Recording a match" and "Match ids, rejections, and
         resubmission".
         """
+        match = _checked_copy(match)
+        if as_of is not None and not _is_plain_date(as_of):
+            raise InvalidMatchError(
+                f"as_of must be a plain date (not a datetime), not {_type_name(as_of)}"
+            )
+        if as_of is not None and as_of < match.played_on:
+            raise InvalidMatchError("as_of cannot be earlier than the match date")
         return self._record(match, as_of=as_of)[0]
 
     def _record(
         self, match: Match, *, as_of: date | None = None
     ) -> tuple[MatchResult, dict[RatingFormat, float]]:
         """
-        record, also returning the net rating each counted update added, by format.
+        record without its checks, also returning each counted update's net rating by format.
+
+        It checks neither argument, so a caller must have done it: match is
+        the engine's own checked copy of a row, from record or _ledger, and
+        as_of is None or a plain date not before the match.
+        test_rows_checked_once.py lists the callers.
 
         The net of one update is math.fsum of the unrounded rating changes
         it applied, a frozen player adding 0.0. A format appears only when
@@ -1044,13 +1056,6 @@ class RatingEngine:
         ReplayInfo.net_rating_created.
         """
         net: dict[RatingFormat, float] = {}
-        _validate_match(match)
-        if as_of is not None and not _is_plain_date(as_of):
-            raise InvalidMatchError(
-                f"as_of must be a plain date (not a datetime), not {_type_name(as_of)}"
-            )
-        if as_of is not None and as_of < match.played_on:
-            raise InvalidMatchError("as_of cannot be earlier than the match date")
         match_id = match.match_id
         if match_id in self.processed_match_ids or match_id in self._reserved_match_ids:
             return (
@@ -1254,9 +1259,12 @@ class RatingEngine:
         when the update does not count), and the net rating the update adds:
         math.fsum of the unrounded applied changes (0.0 when it does not
         count).
+
+        match is a checked copy (see _record). Its teams fit rating_format,
+        which is the match's own format or its parent: a parent format has
+        the same team size.
         """
         cfg = self.cfg
-        self._validate_teams(match.team_a, match.team_b, rating_format)
         ids = match.team_a + match.team_b
         work = {pid: _clone_state(self._peek_state(pid, rating_format)) for pid in ids}
 

@@ -21,7 +21,7 @@ from ._engine import RatingEngine
 from ._errors import EvaluationError
 from ._ledger import _ledger
 from ._math import _RESULT_PLACES
-from ._model import Match, Player, _validate_match
+from ._model import Match, Player
 from ._replay import _engine_under
 from ._seeds import _check_seed_date
 from ._types import MatchStatus, ScoringType, _enum_shown, _is_member, _safe_shown
@@ -261,15 +261,15 @@ def _prequential(
         engine._add_seed(player, held)
 
     predictions: list[PrequentialPrediction] = []
+    # _ledger checked every row, so the loop calls _record, not record.
     for match in ordered:
-        _validate_match(match)
         eligible = (
             (scoring is None or match.game_format.scoring is scoring)
             and (score_from is None or match.played_on >= score_from)
             and match.status is MatchStatus.COMPLETED
             and _is_established(engine, match, burn_in_matches)
         )
-        # Read the share before record moves the ratings. The win probability
+        # Read the share before _record moves the ratings. The win probability
         # can be slow or too large to compute, so only a counted match gets one.
         expected = (
             engine.predict_point_share(
@@ -278,7 +278,8 @@ def _prequential(
             if eligible
             else None
         )
-        if engine.record(match).counted and expected is not None:
+        result, _ = engine._record(match)
+        if result.counted and expected is not None:
             predictions.append(_prediction(engine.cfg, match, expected))
     return predictions
 
