@@ -28,6 +28,14 @@ The engine is the reference implementation of the OPEN rating method. Its output
 
 - A very large `GameFormat.cap` no longer makes `RatingEngine.predict_win_probability` slow, nor `game_win_probability` and `match_win_probability` for a `p` from 0 to 1. They looped over every score up to the cap, so a cap of 100,000 could take minutes. They now stop once no unfinished score has a probability above 0. For a capped format the time still grows with the square of `points_to`, and a `p` outside 0 to 1 can still be slow with a very large cap. No returned value changes (issue #191).
 
+### Security
+
+- The self-reported repeat limit now covers all doubles formats together when `Config.category_feeds_parent` is on, as it is by default and in `v1`. **Ratings can change** for a ledger where the same two teams have self-reported matches in more than one doubles format. The limit and the repeat factor used to count each rating format alone, but a mixed, men's, or women's doubles match also updates overall doubles. So the same two teams could report one matchup in all four formats and get four times the counted matches in overall doubles. In a made-up ledger of 40 self-reported 11-0 wins, one a day, 4 matches counted when all were doubles, and the winner's overall doubles rating rose 0.210 under `Config()` and 0.173 under `v1`. Spread over the four formats, 16 counted, and it rose 0.623 and 0.404. Now both ledgers give the same overall doubles rating.
+  - Two teams that honestly self-report matches in two doubles formats now share one count. A later match can weigh less or be rejected with `SELF_REPORTED_REPEAT_LIMIT`, in its category rating too.
+  - Ratings do not change for a ledger where no two teams have self-reported matches in more than one doubles format, or with `category_feeds_parent` off. Singles ratings do not change.
+  - No `Config` field, fingerprint, or snapshot schema changes, so `parameter_fingerprint()` does not show this change. This entry and the engine version do. `docs/behavior.md` ("Stability") now says that a minor release may change a rating rule for integrity or security.
+  - After upgrading, rebuild ratings with a full replay. Do not resume from a snapshot an older engine wrote: `from_snapshot` checks `Config.version`, not the engine version, so with a `Config.version` you set yourself the old snapshot can load and keep the old ratings.
+
 ## [1.0.0] - 2026-11-23
 
 The 1.0.0 release is the same code as 1.0.0rc2, which the OPEN backend was tested against; only the version differs. It is published to PyPI, so `pip install openpickleball-engine` installs it, and an evaluation can pin `openpickleball-engine==1.0.0`. Two release candidates came first, 1.0.0rc1 and 1.0.0rc2, and this entry covers everything since 0.3.0.dev0. The package is the reference implementation of the OPEN rating method. Its outputs are not OPEN ratings, and no OPEN rating is live.

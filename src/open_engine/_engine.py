@@ -1177,10 +1177,16 @@ class RatingEngine:
         For a match that is not self-reported: (None, 1.0, None). For a
         self-reported one, in order: under self_reported_requires_both_teams,
         confirmed_by must name a player from each team
-        (SELF_REPORTED_UNCONFIRMED); then the counted self-reported matches
-        between the same two teams in the repeat window must be below
+        (SELF_REPORTED_UNCONFIRMED); then prior, the counted self-reported
+        matches between the same two teams in the repeat window, must be below
         self_reported_max_repeats (SELF_REPORTED_REPEAT_LIMIT). Otherwise
         repeat_factor is self_reported_repeat_factor**prior. Changes nothing.
+
+        Under category_feeds_parent every doubles format moves the overall
+        doubles rating, so prior counts the matchup in all of them. Counting
+        each format alone would let one matchup, reported in several formats,
+        pass the limit in overall doubles. Otherwise, and in singles, prior
+        counts the match's own format.
         """
         cfg = self.cfg
         repeat_factor = 1.0
@@ -1195,8 +1201,17 @@ class RatingEngine:
                     return unconfirmed, repeat_factor, matchup
             matchup = _matchup_key(match)
             cutoff = _days_before(match.played_on, cfg.self_reported_repeat_window_days)
-            logged = self._self_reported_log.get(matchup, [])
-            prior = sum(1 for d in logged if cutoff <= d <= match.played_on)
+            own_format, teams = matchup
+            shared: tuple[RatingFormat, ...] = (own_format,)
+            if cfg.category_feeds_parent:
+                overall = own_format.parent or own_format
+                shared = tuple(fmt for fmt in RatingFormat if (fmt.parent or fmt) is overall)
+            prior = sum(
+                1
+                for fmt in shared
+                for d in self._self_reported_log.get((fmt, teams), [])
+                if cutoff <= d <= match.played_on
+            )
             if prior >= cfg.self_reported_max_repeats:
                 limited = MatchResult(
                     False, match.rating_format, RejectionReason.SELF_REPORTED_REPEAT_LIMIT

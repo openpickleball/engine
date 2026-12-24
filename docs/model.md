@@ -96,7 +96,7 @@ initial_source_date = doubles.initial_source_date
 3. Its game format (scoring type, points to) is not in `cfg.allowed_game_formats`: `GAME_FORMAT_NOT_ACCEPTED`.
 4. It has the same content as an earlier counted match and `cfg.reject_content_duplicates` is on: `POSSIBLE_DUPLICATE`.
 5. It is self-reported, `cfg.self_reported_requires_both_teams` is on, and `confirmed_by` does not name a player from each team: `SELF_REPORTED_UNCONFIRMED`.
-6. It is self-reported and the same two teams already have at least `cfg.self_reported_max_repeats` counted self-reported matches in this format within the repeat window: `SELF_REPORTED_REPEAT_LIMIT` (see [Evidence weight](#evidence-weight)).
+6. It is self-reported and the same two teams already have at least `cfg.self_reported_max_repeats` counted self-reported matches within the repeat window, in this format or in any format that shares its repeat count: `SELF_REPORTED_REPEAT_LIMIT` (see [Evidence weight](#evidence-weight)).
 
 Then, for each rating format the match updates (`_compute`, with the frozen players from `_frozen_players` and the two filters in `_gap_rejection`):
 
@@ -175,12 +175,16 @@ M      = min(cfg.max_information_multiplier,
 
 ```
 prior         = earlier counted self-reported matches between the same two teams,
-                in the same rating format, dated from
+                in the formats that share the repeat count, dated from
                 (played_on - cfg.self_reported_repeat_window_days) to played_on
 repeat_factor = cfg.self_reported_repeat_factor ** prior
 ```
 
-The two teams are compared as sets of players, so either side may be team A. A match with `prior` at or above `cfg.self_reported_max_repeats` is rejected. A category match's overall doubles update uses the same `repeat_factor` as the category update.
+The two teams are compared as sets of players, so either side may be team A. A match with `prior` at or above `cfg.self_reported_max_repeats` is rejected.
+
+With `cfg.category_feeds_parent` on, the four doubles formats (overall, mixed, men's, and women's) share one repeat count, because a match in any of them can move the overall doubles rating. If each format had its own count, the same two teams could report one matchup in all four and pass the limit in overall doubles. A counted category match is in the count even when its overall doubles update was rejected. With `cfg.category_feeds_parent` off, each format has its own count. Singles always has its own.
+
+A category match's overall doubles update uses the same `repeat_factor` as the category update.
 
 ## Inactivity
 
@@ -413,7 +417,7 @@ Every `Config` field the math reads, with its default. Status says what the defa
 | `game_count_bonus` | 0.12 | Information multiplier added per extra game. | Placeholder |
 | `max_information_multiplier` | 1.30 | Cap on the information multiplier. | Placeholder |
 | `self_reported_requires_both_teams` | True | A self-reported match needs a confirmation from each team. | Declared |
-| `self_reported_repeat_window_days` | 90 | Window for counting repeat self-reported matches. | Declared |
+| `self_reported_repeat_window_days` | 90 | Window, in days, for counting repeat self-reported matches. Doubles formats share the count under `category_feeds_parent`. | Declared |
 | `self_reported_repeat_factor` | 0.5 | Weight factor per earlier repeat. | Declared |
 | `self_reported_max_repeats` | 4 | Earlier repeats at which a self-reported match is rejected. | Declared |
 | `reject_content_duplicates` | False | Reject, rather than flag, a likely duplicate. | Declared |
