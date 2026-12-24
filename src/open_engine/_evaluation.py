@@ -57,8 +57,9 @@ class PrequentialPrediction:
     expected: float  # team A's expected point share
     actual: float  # raw points_a / total, not win_weight-adjusted
     team_a_won: bool
-    # Win probabilities are modeled only for win_by 1 or 2. For any other
-    # win_by both are math.nan; the point-share fields are unaffected.
+    # Both win probabilities are math.nan when win_by is not 1 or 2, or when
+    # the chance is too large to compute for the format or best_of. The
+    # point-share fields are unaffected.
     win_probability_raw: float  # before calibration
     win_probability: float  # calibrated with cfg
 
@@ -85,15 +86,21 @@ def _is_established(engine: RatingEngine, match: Match, burn_in_matches: int) ->
     )
 
 
-def _predict_match(engine: RatingEngine, match: Match) -> PrequentialPrediction:
-    cfg = engine.cfg
-    scoring = match.game_format.scoring
-    expected = engine.predict_point_share(match.team_a, match.team_b, match.rating_format, scoring)
-    if match.game_format.win_by in (1, 2):
+def _prediction(cfg: Config, match: Match, expected: float) -> PrequentialPrediction:
+    """
+    The prediction for a counted match, from team A's expected point share before it.
+
+    The match is valid and the share finite, so match_win_probability raises
+    only for a win_by it does not model or a chance too large to compute.
+    Only that call may give NaN: any other error is raised.
+    """
+    try:
         raw = match_win_probability(expected, match.game_format, match.best_of)
-        calibrated = calibrate_win_probability(raw, cfg.win_calibration_by_scoring[scoring])
-    else:
+    except EvaluationError:
         raw = calibrated = math.nan
+    else:
+        exponent = cfg.win_calibration_by_scoring[match.game_format.scoring]
+        calibrated = calibrate_win_probability(raw, exponent)
     points_a = sum(a for a, _ in match.games)
     total = sum(a + b for a, b in match.games)
     games_a = sum(a > b for a, b in match.games)
@@ -173,7 +180,7 @@ def prequential_predictions(
 
     Returns:
         A list of PrequentialPrediction, one per eligible match that `record`
-        counts.
+        counts. Its win probabilities are NaN when none can be computed.
 
     Raises:
         EvaluationError: score_from, anchor, mode, scoring, or burn_in_matches
@@ -278,9 +285,17 @@ def _prequential(
             and match.status is MatchStatus.COMPLETED
             and _is_established(engine, match, burn_in_matches)
         )
-        prediction = _predict_match(engine, match) if eligible else None
-        if engine.record(match).counted and prediction is not None:
-            predictions.append(prediction)
+        # Read the share before record moves the ratings. The win probability
+        # can be slow or too large to compute, so only a counted match gets one.
+        expected = (
+            engine.predict_point_share(
+                match.team_a, match.team_b, match.rating_format, match.game_format.scoring
+            )
+            if eligible
+            else None
+        )
+        if engine.record(match).counted and expected is not None:
+            predictions.append(_prediction(engine.cfg, match, expected))
 
     if mode == "live":
         engine = _engine_under(cfg)
@@ -706,8 +721,9 @@ def fit_win_calibration(
     Fit one scoring type's win-probability exponent by minimizing the Brier score.
 
     Uses the raw win probabilities computed with cfg's scale, so fit the scale
-    first. Predictions without a modeled win probability (win_by not 1 or 2)
-    are skipped. Same search as fit_scale: coarse grid, then golden section.
+    first. Predictions without a modeled win probability (win_by not 1 or 2, or
+    a chance too large to compute) are skipped. Same search as fit_scale:
+    coarse grid, then golden section.
 
     Args:
         matches, seed_players, cfg, burn_in_matches, mode, score_from,

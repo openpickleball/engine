@@ -354,7 +354,7 @@ P   = 1 / (1 + exp(-a * ln(p_c / (1 - p_c))))
 
 ## Evaluation and calibration
 
-**Prequential predictions** (`prequential_predictions`, `_prequential`, `_predict_match`). Each match is predicted from ratings that have not seen it, then recorded. A match is predicted when it is completed, every player's state in the format (stored, or the starting state `record` would use) has an `initial_source_date` or at least `burn_in_matches` counted matches, its scoring matches `scoring` when given, and it is on or after `score_from` when given. A prediction is kept only when `record` then counts the match. This eligibility rule is separate from `PlayerSummary.established`.
+**Prequential predictions** (`prequential_predictions`, `_prequential`, `_prediction`). Each match's expected point share comes from ratings that have not seen it, then the match is recorded. A match is predicted when it is completed, every player's state in the format (stored, or the starting state `record` would use) has an `initial_source_date` or at least `burn_in_matches` counted matches, its scoring matches `scoring` when given, and it is on or after `score_from` when given. A prediction is kept only when `record` then counts the match, and only then is its win probability computed, from the share read before the match. Both win probabilities are NaN when `win_by` is not 1 or 2, or when the chance is too large to compute. This eligibility rule is separate from `PlayerSummary.established`.
 
 - `"live"` mode records every match in ledger order in one engine.
 - `"scheduled"` mode mirrors production. Replay dates are `anchor + k * cfg.replay_interval_days`. `_prequential_windows` assigns each match to window k, the latest replay date strictly before its own date. `_prequential` then, for each window with a match on or after `score_from` (every window when it is not set), predicts that window's matches from a replay to that date and records them live in ledger order; an earlier window is skipped, and its rows enter only the later replays.
@@ -380,7 +380,7 @@ The chance is not rounded before it is grouped, and the means are not rounded. A
 
 **Scale fit** (`fit_scale`, `_scale_search`). For one scoring type, the scale that minimizes the unrounded prequential MSE on `[low, high]`. Each trial scale reruns the whole prequential pass, since the ratings depend on the scale. The search evaluates a grid of 15 points (14 intervals), then a golden-section search within one grid step of the best point until the bracket is no wider than `tolerance`, or stops shrinking at float spacing. The result is the bracket midpoint rounded to 3 places. Trial scales that round to the same 6 places share one result.
 
-**Win calibration fit** (`fit_win_calibration`). For one scoring type, the exponent `a` that minimizes the Brier score over predictions that have a modeled win probability:
+**Win calibration fit** (`fit_win_calibration`). For one scoring type, the exponent `a` that minimizes the Brier score over predictions that have a modeled win probability (one that is not NaN):
 
 ```
 brier(a) = mean((calibrated(P_match, a) - won)**2)        won = 1 or 0
