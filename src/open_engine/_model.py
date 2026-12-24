@@ -690,11 +690,11 @@ class ReplayInfo:
     an unknown key, or a format given twice raises SnapshotError (the
     engine builds one only in a replay and in snapshot loading). Updates
     are added in ledger order, and a resume continues from the checkpoint's total, so
-    a resume gives the same floats as a full replay. Live updates after
-    the replay do not change it. The backend can add team_size *
-    imbalance of each live MatchResult (and its parent) to follow them;
-    that is approximate (imbalance is rounded to 5 places), and the next
-    replay gives the exact total.
+    a resume from a checkpoint this engine version wrote gives the same
+    floats as a full replay. Live updates after the replay do not change it.
+    The backend can add team_size * imbalance of each live MatchResult
+    (and its parent) to follow them; that is approximate (imbalance is
+    rounded to 5 places), and the next replay gives the exact total.
     """
 
     as_of: date

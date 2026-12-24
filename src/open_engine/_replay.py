@@ -55,7 +55,7 @@ def replay(
     """
     Rebuild authoritative ratings from seeds plus the immutable match ledger.
 
-    Same ledger, seeds, config and as_of always produce the same result.
+    Same ledger, seeds, config, as_of and engine version always give the same result.
 
     Args:
         matches: The ledger rows, any iterable, read once into a list.
@@ -63,7 +63,7 @@ def replay(
             as_of; any iterable, read once.
         cfg: None or exactly a Config with only its fields.
         as_of: The replay date, a plain date.
-        from_snapshot: An earlier replay's to_snapshot() output, to resume from.
+        from_snapshot: An earlier replay's to_snapshot(), from this engine version (not checked).
         whole_ledger: Exactly a bool. True, with from_snapshot, promises the whole ledger.
 
     Returns:
@@ -73,7 +73,7 @@ def replay(
         ReferenceDateError: as_of is not a plain date. It is checked first.
         SnapshotError: whole_ledger is not exactly a bool, then is True without
             from_snapshot (both before cfg); later, a malformed snapshot, one
-            under another Config, or a resume that cannot equal a full replay.
+            under another Config, or a resume the checks refuse.
         ConfigError: cfg is not valid: its type before matches, seed_players,
             and from_snapshot are read; its values after matches and
             seed_players are read and before from_snapshot is.

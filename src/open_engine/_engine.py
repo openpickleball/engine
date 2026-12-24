@@ -333,6 +333,8 @@ class RatingEngine:
                 version and fingerprint must equal the snapshot's, and its
                 params_version and parameter_fingerprint() replay_info's. The
                 engine keeps a copy of cfg rebuilt from its field values.
+                The engine version that wrote the snapshot is not checked: after
+                an engine upgrade, run a full replay instead.
 
         Returns:
             The rebuilt RatingEngine.
@@ -1182,11 +1184,11 @@ class RatingEngine:
         self_reported_max_repeats (SELF_REPORTED_REPEAT_LIMIT). Otherwise
         repeat_factor is self_reported_repeat_factor**prior. Changes nothing.
 
-        Under category_feeds_parent every doubles format moves the overall
-        doubles rating, so prior counts the matchup in all of them. Counting
-        each format alone would let one matchup, reported in several formats,
-        pass the limit in overall doubles. Otherwise, and in singles, prior
-        counts the match's own format.
+        Under category_feeds_parent a match in any doubles format can move the
+        overall doubles rating, so prior counts the matchup in all of them.
+        Counting each format alone would let one matchup, reported in several
+        formats, pass the limit in overall doubles. Otherwise, and in singles,
+        prior counts the match's own format.
         """
         cfg = self.cfg
         repeat_factor = 1.0

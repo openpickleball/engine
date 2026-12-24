@@ -376,7 +376,8 @@ class Config:
     connectivity_min_contact_days: int = 3
     connectivity_min_outside_players: int = 8
 
-    # Category doubles matches also update overall doubles.
+    # Category doubles matches also update overall doubles, and all doubles
+    # formats share one self-reported repeat count.
     category_feeds_parent: bool = True
 
     # Optional eligibility filters. Disabled by default.

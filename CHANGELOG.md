@@ -34,7 +34,7 @@ The engine is the reference implementation of the OPEN rating method. Its output
   - Two teams that honestly self-report matches in two doubles formats now share one count. A later match can weigh less or be rejected with `SELF_REPORTED_REPEAT_LIMIT`, in its category rating too.
   - Ratings do not change for a ledger where no two teams have self-reported matches in more than one doubles format, or with `category_feeds_parent` off. Singles ratings do not change.
   - No `Config` field, fingerprint, or snapshot schema changes, so `parameter_fingerprint()` does not show this change. This entry and the engine version do. `docs/behavior.md` ("Stability") now says that a minor release may change a rating rule for integrity or security.
-  - After upgrading, rebuild ratings with a full replay. Do not resume from a snapshot an older engine wrote: `from_snapshot` checks `Config.version`, not the engine version, so with a `Config.version` you set yourself the old snapshot can load and keep the old ratings.
+  - After upgrading, rebuild ratings with a full replay. Do not resume from a snapshot an older engine wrote: `from_snapshot` checks `Config.version`, not the engine version, so the old snapshot loads, and keeps the old ratings, with any matching `Config` whose `version` equals the snapshot's, such as one you set yourself or one rebuilt from a stored `to_dict()`.
 
 ## [1.0.0] - 2026-11-23
 
