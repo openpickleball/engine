@@ -456,7 +456,9 @@ class MatchResult:
     late is True for a counted match dated before a player's last match in
     this rating format, or before the date that player's rating in this
     format already reflects (for a category rating copied from overall
-    doubles). possible_duplicate_of can name the earliest counted match the
+    doubles). A live match rejected for SELF_REPORTED_REPEAT_LIMIT is never
+    late, but a replay can count it, so schedule a replay for that reason
+    too. possible_duplicate_of can name the earliest counted match the
     engine has seen with the same content. Do not show it to
     whoever submitted the match: it names another report.
 
