@@ -97,7 +97,8 @@ def test_late_match_adds_a_new_partner_with_the_late_date() -> None:
 def test_honest_match_after_a_far_future_match_is_flagged_late() -> None:
     # The engine never reads the clock, so a future-dated live match pins
     # the stored dates. The backend must reject such a match; when one gets
-    # through, every later honest match with its players is flagged late.
+    # through, an honest match that counts in the same rating format, is
+    # dated before it, and has a player whose dates it pinned is flagged late.
     engine = RatingEngine()
     future = date(2062, 3, 1)
     engine.record(_match("syn-m1", ("syn-a", "syn-b"), ("syn-c", "syn-d"), future))

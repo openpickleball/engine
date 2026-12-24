@@ -96,7 +96,7 @@ initial_source_date = doubles.initial_source_date
 3. Its game format (scoring type, points to) is not in `cfg.allowed_game_formats`: `GAME_FORMAT_NOT_ACCEPTED`.
 4. It has the same content as an earlier counted match and `cfg.reject_content_duplicates` is on: `POSSIBLE_DUPLICATE`.
 5. It is self-reported, `cfg.self_reported_requires_both_teams` is on, and `confirmed_by` does not name a player from each team: `SELF_REPORTED_UNCONFIRMED`.
-6. It is self-reported and the same two teams already have at least `cfg.self_reported_max_repeats` counted self-reported matches within the repeat window, in this format or in any format that shares its repeat count: `SELF_REPORTED_REPEAT_LIMIT` (see [Evidence weight](#evidence-weight)).
+6. It is self-reported and the same two teams already have at least `cfg.self_reported_max_repeats` counted self-reported matches within the repeat window, before or after its date, in this format or in any format that shares its repeat count: `SELF_REPORTED_REPEAT_LIMIT` (see [Evidence weight](#evidence-weight)).
 
 Then, for each rating format the match updates (`_compute`, with the frozen players from `_frozen_players` and the two filters in `_gap_rejection`):
 
@@ -174,13 +174,16 @@ M      = min(cfg.max_information_multiplier,
 `repeat_factor` is 1.0 except for a self-reported match (`_self_reported_factor`, called by `_consider`):
 
 ```
-prior         = earlier counted self-reported matches between the same two teams,
-                in the formats that share the repeat count, dated from
-                (played_on - cfg.self_reported_repeat_window_days) to played_on
+prior         = self-reported matches between the same two teams that the engine
+                has already counted, in the formats that share the repeat count,
+                dated from (played_on - cfg.self_reported_repeat_window_days)
+                to (played_on + cfg.self_reported_repeat_window_days)
 repeat_factor = cfg.self_reported_repeat_factor ** prior
 ```
 
 The two teams are compared as sets of players, so either side may be team A. A match with `prior` at or above `cfg.self_reported_max_repeats` is rejected.
+
+The window reaches both ways because a live engine takes matches in arrival order. If it counted only earlier dates, the same two teams could pass the limit by sending their newest match first. A replay takes matches in ledger order, so when it considers a match, no match it has counted has a later date, and only the days up to `played_on` matter. A live match that arrives out of play order can therefore get another weight than in a replay, or be rejected where a replay counts it (see [Late live matches](behavior.md#late-live-matches)).
 
 With `cfg.category_feeds_parent` on, the four doubles formats (overall, mixed, men's, and women's) share one repeat count, because a match in any of them can move the overall doubles rating. If each format had its own count, the same two teams could report one matchup in all four and pass the limit in overall doubles. A counted category match is in the count even when its overall doubles update was rejected. With `cfg.category_feeds_parent` off, each format has its own count. Singles always has its own.
 
@@ -239,7 +242,7 @@ verified_matches_played += 1                   for a tournament, league, or rec_
 partners[p], opponents[p] = the later of the stored date and played_on
 ```
 
-Dates never move back, so a late live match counts but does not rewind inactivity (see the [late match note](behavior.md#late-live-matches)).
+Dates never move back, so a late live match does not rewind inactivity (see the [late match note](behavior.md#late-live-matches)).
 
 **Frozen players.** A player is frozen when `played_on <= initial_source_date`: the imported rating already reflects the match. A frozen player's rating counts in the team rating, but their change is 0.0 and their state is not written. Their teammates move by their own K.
 
@@ -417,9 +420,9 @@ Every `Config` field the math reads, with its default. Status says what the defa
 | `game_count_bonus` | 0.12 | Information multiplier added per extra game. | Placeholder |
 | `max_information_multiplier` | 1.30 | Cap on the information multiplier. | Placeholder |
 | `self_reported_requires_both_teams` | True | A self-reported match needs a confirmation from each team. | Declared |
-| `self_reported_repeat_window_days` | 90 | Window, in days, for counting repeat self-reported matches. Doubles formats share the count under `category_feeds_parent`. | Declared |
-| `self_reported_repeat_factor` | 0.5 | Weight factor per earlier repeat. | Declared |
-| `self_reported_max_repeats` | 4 | Earlier repeats at which a self-reported match is rejected. | Declared |
+| `self_reported_repeat_window_days` | 90 | Window, in days, before and after a match's date, for counting repeat self-reported matches. Doubles formats share the count under `category_feeds_parent`. | Declared |
+| `self_reported_repeat_factor` | 0.5 | Weight factor per repeat already counted in the window. | Declared |
+| `self_reported_max_repeats` | 4 | Repeats already counted in the window at which a self-reported match is rejected. | Declared |
 | `reject_content_duplicates` | False | Reject, rather than flag, a likely duplicate. | Declared |
 | `category_feeds_parent` | True | Category matches also update overall doubles, categories start from it, and all doubles formats share one self-reported repeat count. | Declared |
 | `max_singles_rating_gap` | None (off) | Reject a singles match with a larger rating gap. | Declared |
@@ -444,9 +447,9 @@ The engine also has fixed constants in `_math.py`, each with a comment saying wh
 
 These are assumptions of how the update works, not claims that they hold for real play. Whether ratings built on them predict well is a question for out-of-sample evaluation. The README's [Known limitations](../README.md#known-limitations) lists what the evaluation's simulations found where they meet fixed partners and gaming.
 
-- **Matches are independent given the ratings before them.** Each update reads the match and the players' stored states before it: in the format being updated and, for a category match that feeds overall doubles, in overall doubles. No other match's result moves a rating in it. No match later in ledger order revises an earlier update: a replay records its rows one at a time in ledger order, with no batch or retroactive fit. Three checks do look at earlier matches (see [When a match does not count](#when-a-match-does-not-count)). A repeated `match_id` is rejected (`DUPLICATE_MATCH_ID`). The self-reported repeat count sets `repeat_factor` and can reject a match (see [Evidence weight](#evidence-weight)). The likely-duplicate check can reject a match with the same content as an earlier one. All three count or compare earlier matches. None feeds an earlier match's result into the update.
+- **Matches are independent given the ratings before them.** Each update reads the match and the players' stored states before it: in the format being updated and, for a category match that feeds overall doubles, in overall doubles. No other match's result moves a rating in it. No match later in ledger order revises an earlier update: a replay records its rows one at a time in ledger order, with no batch or retroactive fit. Three checks do look at matches the engine has already considered, which on a live engine can be dated later (see [When a match does not count](#when-a-match-does-not-count)). A repeated `match_id` is rejected (`DUPLICATE_MATCH_ID`). The self-reported repeat count sets `repeat_factor` and can reject a match (see [Evidence weight](#evidence-weight)). The likely-duplicate check can reject a match with the same content as an earlier one. All three count or compare matches already considered. None feeds another match's result into the update.
 - **One model for singles and doubles.** Singles, overall doubles, and each doubles category use the same expected point share, match performance, evidence weight, K, and update. A player has a separate state in each rating format. The scale and the win calibration depend on the scoring type, not the rating format. The formats differ in team size, in which gap filter applies (`cfg.max_singles_rating_gap` in singles, `cfg.max_doubles_partner_gap` in any doubles format), in the link from a category to overall doubles, both its starting state and its update (see [Starting states](#starting-states) and [Categories and overall doubles](#categories-and-overall-doubles)), and in which formats share a self-reported repeat count (see [Evidence weight](#evidence-weight)).
-- **No partner effect.** A team rating is the mean of its players' ratings. The model has no term for a pair, or for how well two partners play together. A partner enters a player's update through the partner's rating in the team mean. In a self-reported match a partner also enters through `repeat_factor`, which counts earlier self-reported matches between the same two teams as sets of players, so the same match with a different partner can carry a different weight (see [Evidence weight](#evidence-weight)). The partner gap filter can reject a match, but it changes no update that counts.
+- **No partner effect.** A team rating is the mean of its players' ratings. The model has no term for a pair, or for how well two partners play together. A partner enters a player's update through the partner's rating in the team mean. In a self-reported match a partner also enters through `repeat_factor`, which depends on how many self-reported matches between the same two teams, compared as sets of players, the engine has already counted within the repeat window in the formats that share the repeat count, so the same match with a different partner can carry a different weight (see [Evidence weight](#evidence-weight)). The partner gap filter can reject a match, but it changes no update that counts.
 - **A closed pool.** A rating is measured against the players a player has met, directly or through others. In a pool with no seeds or imported ratings, it is not tied to an outside measure of skill. An imported rating can anchor a player's starting state to an external rating (see [What a rating means](#what-a-rating-means) and [Starting states](#starting-states)).
 - **Win probability** adds its own assumptions about points and games. They are stated in [Win probability](#win-probability).
 

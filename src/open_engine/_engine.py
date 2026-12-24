@@ -1179,9 +1179,15 @@ class RatingEngine:
         self-reported one, in order: under self_reported_requires_both_teams,
         confirmed_by must name a player from each team
         (SELF_REPORTED_UNCONFIRMED); then prior, the counted self-reported
-        matches between the same two teams in the repeat window, must be below
+        matches between the same two teams dated within
+        self_reported_repeat_window_days before or after this one, must be below
         self_reported_max_repeats (SELF_REPORTED_REPEAT_LIMIT). Otherwise
         repeat_factor is self_reported_repeat_factor**prior. Changes nothing.
+
+        Live recording takes matches in arrival order. Counting only the dates
+        before the match would let the same two teams pass the limit by sending
+        their newest match first. In a replay no counted match is dated after
+        the one being considered, so the later side is empty there.
 
         Under category_feeds_parent a match in any doubles format can move the
         overall doubles rating, so prior counts the matchup in all of them.
@@ -1201,7 +1207,9 @@ class RatingEngine:
                     )
                     return unconfirmed, repeat_factor, matchup
             matchup = _matchup_key(match)
-            cutoff = _days_before(match.played_on, cfg.self_reported_repeat_window_days)
+            window = cfg.self_reported_repeat_window_days
+            first = _days_before(match.played_on, window)
+            last = _days_before(match.played_on, -window)
             own_format, teams = matchup
             shared: tuple[RatingFormat, ...] = (own_format,)
             if cfg.category_feeds_parent:
@@ -1211,7 +1219,7 @@ class RatingEngine:
                 1
                 for fmt in shared
                 for d in self._self_reported_log.get((fmt, teams), [])
-                if cutoff <= d <= match.played_on
+                if first <= d <= last
             )
             if prior >= cfg.self_reported_max_repeats:
                 limited = MatchResult(

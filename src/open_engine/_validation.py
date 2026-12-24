@@ -60,7 +60,8 @@ def _type_is(value: object, *kinds: type) -> bool:
 
 # The longest day window a Config accepts: the days from date.min to
 # date.max, which timedelta holds. A window that reaches back before date.min
-# from a match or reference date stops at date.min (_days_before, issue #92).
+# from a match or reference date stops at date.min, and one that reaches past
+# date.max stops there (_days_before, issue #92).
 _MAX_DAYS = (date.max - date.min).days
 _MAX_ORDINAL = date.max.toordinal()
 
@@ -69,13 +70,14 @@ def _days_before(day: date, days: int) -> date:
     """
     The date `days` days before `day`, clamped to date.min and date.max.
 
-    Window cutoffs use it, so a match or reference date near date.min, or a
-    very long window, never raises OverflowError. Every cutoff is compared
-    inclusively (a date on or after it is in the window), so a cutoff at
-    date.min keeps every date, as one before it would: no result changes.
-    A negative `days` moves forward and stops at date.max; the one caller
-    that moves forward (a scheduled window's grid date) is always before a
-    match date, so it never reaches that bound.
+    Window bounds use it, so a match or reference date near date.min or
+    date.max, or a very long window, never raises OverflowError. Every bound
+    is compared inclusively (a date on it is in the window), so a first date
+    at date.min, or a last date at date.max, keeps every date on that side,
+    as one past it would: no result changes. A negative `days` moves forward
+    and stops at date.max. Two callers move forward: the self-reported repeat
+    window, which can reach that bound, and a scheduled window's grid date,
+    which is always before a match date and so never does.
     """
     return date.fromordinal(min(max(1, day.toordinal() - days), _MAX_ORDINAL))
 
