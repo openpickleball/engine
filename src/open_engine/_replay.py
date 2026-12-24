@@ -189,8 +189,6 @@ def _checked_replay(
         seeds,
         cfg=checked,
         as_of=as_of,
-        check_seed_dates=True,
-        track=True,
         start=start,
         whole_ledger=whole_ledger,
         updates=updates,
@@ -234,20 +232,12 @@ def _replay(
     *,
     cfg: Config,
     as_of: date,
-    check_seed_dates: bool,
-    track: bool,
-    start: RatingEngine | None = None,
-    whole_ledger: bool = False,
-    updates: list[MatchUpdate] | None = None,
+    start: RatingEngine | None,
+    whole_ledger: bool,
+    updates: list[MatchUpdate] | None,
 ) -> RatingEngine:
     """
-    replay, with the seed date check optional, from a fresh engine or start.
-
-    Scheduled prequential windows replay to dates before a seed captured
-    mid-ledger, which is legitimate there (earlier matches are frozen for
-    that player), so they skip the check. They also pass track=False: only
-    replay records what a checkpoint needs (row digests), since hashing
-    every row in every window would slow evaluation for nothing.
+    replay after its argument checks, from a fresh engine or start.
 
     cfg is a checked, rebuilt Config, used as it is. start is a checked
     checkpoint engine (see _resume_start). Every row is
@@ -267,8 +257,7 @@ def _replay(
                 f"Cannot resume: the seed for {player.id} names a player in rows the "
                 "checkpoint considered; a new seed for that player needs a full replay"
             )
-        if check_seed_dates:
-            _check_seed_date(player, as_of, "as_of")
+        _check_seed_date(player, as_of, "as_of")
 
     rows = _ledger(matches)
     considered = counted = 0
@@ -290,9 +279,8 @@ def _replay(
         if checkpoint is not None and match.played_on <= checkpoint:
             continue
         considered += 1
-        if track:
-            engine._ledger_digests[match.match_id] = _match_digest(match)
-            engine._ledger_player_ids.update(match.team_a + match.team_b)
+        engine._ledger_digests[match.match_id] = _match_digest(match)
+        engine._ledger_player_ids.update(match.team_a + match.team_b)
         if updates is None:
             result, net = engine._record(match, as_of=as_of)
         else:
@@ -304,7 +292,7 @@ def _replay(
             created[fmt] += value
 
     engine.calculated_as_of = as_of
-    engine._resumable = track
+    engine._resumable = True
     engine.replay_info = ReplayInfo(
         as_of=as_of,
         config_version=engine.cfg.version,

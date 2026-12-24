@@ -22,10 +22,10 @@ from ._errors import EvaluationError
 from ._ledger import _ledger
 from ._math import _RESULT_PLACES
 from ._model import Match, Player, _validate_match
-from ._replay import _engine_under, _replay
+from ._replay import _engine_under
 from ._seeds import _check_seed_date
 from ._types import MatchStatus, ScoringType, _enum_shown, _is_member, _safe_shown
-from ._validation import _days_before, _is_exact_int, _is_exact_number, _is_plain_date, _type_name
+from ._validation import _is_exact_int, _is_exact_number, _is_plain_date, _type_name
 from .winprob import calibrate_win_probability, match_win_probability
 
 # ---------------------------------------------------------------------------
@@ -164,7 +164,8 @@ def prequential_predictions(
     Predict each eligible match from ratings that have not seen it.
 
     Only matches that `record` counts are kept, and a match that is not
-    completed is never predicted.
+    completed is never predicted. Both modes give the same predictions, so
+    mode, anchor, and cfg.replay_interval_days change nothing in them.
 
     Args:
         matches: The ledger rows, any iterable, read once into a list.
@@ -175,8 +176,7 @@ def prequential_predictions(
             no imported baseline needs before a match is predicted.
         mode: Exactly "live" or "scheduled".
         score_from: None or a plain date: predict only matches on or after it.
-        anchor: None or a plain date: in "scheduled" mode, replay dates are
-            anchor + k * cfg.replay_interval_days.
+        anchor: None or a plain date: "scheduled" replay dates count from it.
 
     Returns:
         A list of PrequentialPrediction, one per eligible match that `record`
@@ -201,9 +201,7 @@ def prequential_predictions(
         cfg=_config_or_default(shape),
         scoring=scoring,
         burn_in_matches=burn_in_matches,
-        mode=mode,
         score_from=score_from,
-        anchor=anchor,
     )
 
 
@@ -226,28 +224,6 @@ def _check_prequential_seeds(seeds: list[Player], cfg: Config, completed: list[M
             _check_seed_date(player, completed[-1].played_on, "the last completed ledger match")
 
 
-def _prequential_windows(
-    ordered: list[Match], anchor: date, interval: int
-) -> tuple[dict[str, int], dict[int, list[Match]]]:
-    """
-    _prequential's scheduled windows: each match's window k, and each window's matches.
-
-    The matches keep ledger order within a window.
-    """
-    # Each match goes in window k, the largest k with anchor + k * interval
-    # strictly before played_on, and is predicted from a replay to that grid
-    # date. The matches dated on or before it are exactly those in earlier
-    # windows. Windows are keyed by k, not by date, because the first grid
-    # date can fall before date.min (issue #92). Only that one can, and no
-    # match is before it, so its replay date is clamped at date.min without
-    # adding a match dated date.min to the replay that predicts it.
-    window_of = {m.match_id: ((m.played_on - anchor).days - 1) // interval for m in ordered}
-    windows: dict[int, list[Match]] = {}
-    for match in ordered:
-        windows.setdefault(window_of[match.match_id], []).append(match)
-    return window_of, windows
-
-
 def _prequential(
     matches: Iterable[Match],
     seed_players: Iterable[Player],
@@ -255,29 +231,37 @@ def _prequential(
     cfg: Config,
     scoring: ScoringType | None,
     burn_in_matches: int,
-    mode: PredictionMode,
     score_from: date | None,
-    anchor: date | None,
 ) -> list[PrequentialPrediction]:
     """
     prequential_predictions after its argument checks.
 
     cfg is a checked, rebuilt Config (or a fit_scale trial built with
-    Config(...)), used as it is: the scratch, live, and window engines do
-    not rebuild it again.
+    Config(...)), used as it is: the scratch and live engines do not
+    rebuild it again.
     """
     # Read each caller iterable once, before any row or seed is checked, so
     # a generator cannot change a row between its check and its use.
     rows = list(matches)
     seeds = list(seed_players)
     ordered = _ledger(rows)
-    # Non-completed rows move no rating: they stay in the replays and
-    # windows, but never set the seed date limit or the default anchor.
+    # Non-completed rows move no rating: they are recorded, but never set the
+    # seed date limit.
     completed = [m for m in ordered if m.status is MatchStatus.COMPLETED]
     _check_prequential_seeds(seeds, cfg, completed)
-    predictions: list[PrequentialPrediction] = []
 
-    def step(engine: RatingEngine, match: Match) -> None:
+    # One pass serves both modes. Scheduled mode predicts a window from a
+    # replay of the earlier windows. That replay records the same matches in
+    # the same order as this engine, and a match moves ratings the same way in
+    # a replay as live, so it would reach the same ratings (issue #222).
+    # tests/test_scheduled_windows.py compares this with real replays.
+    engine = _engine_under(cfg)
+    held = engine._held_identities()
+    for player in seeds:
+        engine._add_seed(player, held)
+
+    predictions: list[PrequentialPrediction] = []
+    for match in ordered:
         _validate_match(match)
         eligible = (
             (scoring is None or match.game_format.scoring is scoring)
@@ -296,37 +280,6 @@ def _prequential(
         )
         if engine.record(match).counted and expected is not None:
             predictions.append(_prediction(engine.cfg, match, expected))
-
-    if mode == "live":
-        engine = _engine_under(cfg)
-        held = engine._held_identities()
-        for player in seeds:
-            engine._add_seed(player, held)
-        for match in ordered:
-            step(engine, match)
-        return predictions
-
-    if not completed:
-        return predictions
-    interval = cfg.replay_interval_days
-    if anchor is None:
-        anchor = completed[0].played_on
-    window_of, windows = _prequential_windows(ordered, anchor, interval)
-
-    for k, window in sorted(windows.items()):
-        if score_from is not None and all(m.played_on < score_from for m in window):
-            continue
-        replay_date = _days_before(anchor, -k * interval)
-        engine = _replay(
-            [m for m in ordered if window_of[m.match_id] < k],
-            seeds,
-            cfg=cfg,
-            as_of=replay_date,
-            check_seed_dates=False,
-            track=False,
-        )
-        for match in window:
-            step(engine, match)
     return predictions
 
 
@@ -371,9 +324,7 @@ def evaluate(
         cfg=checked,
         scoring=scoring,
         burn_in_matches=burn_in_matches,
-        mode=mode,
         score_from=score_from,
-        anchor=anchor,
     )
     return _report_from_predictions(predictions, checked, scoring)[0]
 
@@ -664,9 +615,7 @@ def fit_scale(
                 cfg=trial,
                 scoring=scoring,
                 burn_in_matches=burn_in_matches,
-                mode=mode,
                 score_from=score_from,
-                anchor=anchor,
             )
             cache[key] = _report_from_predictions(predictions, trial, scoring)
         return cache[key]
@@ -757,9 +706,7 @@ def fit_win_calibration(
         cfg=_config_or_default(shape),
         scoring=scoring,
         burn_in_matches=burn_in_matches,
-        mode=mode,
         score_from=score_from,
-        anchor=anchor,
     )
     data = [
         (p.win_probability_raw, 1.0 if p.team_a_won else 0.0)
