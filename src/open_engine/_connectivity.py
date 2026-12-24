@@ -124,8 +124,8 @@ def _network_connectivity(
     Loops over players run over sorted ids. Loops over one player's
     contacts are not sorted, and their order changes nothing: an entry
     keeps the latest date, every group is a union-find with its smallest
-    id as root, and sets are read only for their sizes and for whether
-    all of their members pass a test. So the result depends only on the
+    id as root, and sets are read only to build other sets, for
+    membership, and for their sizes. So the result depends only on the
     stored states, the config, and the reference date.
     """
     cutoff = _days_before(reference, cfg.diversity_window_days)

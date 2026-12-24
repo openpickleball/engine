@@ -35,7 +35,7 @@ Domain skills: none applies. The change has no framework, UI, API, database, aut
 
 Not chosen:
 
-- Clearing only the cache entries of the formats that changed. It gains nothing for a summary in the format just played, the case in the issue, and it would make each of the ten places that change state say which formats it touched. A mistake there gives a stale label.
+- Clearing only the cache entries of the formats that changed. It gains nothing for a summary in the format just played, the case in the issue, and it would make every place that changes state say which formats it touched. A mistake there gives a stale label.
 - Updating the graph in place after each match. It would change the growth rate, but contacts leave the window with the reference date, and it is a new piece of state to keep right.
 
 ## Proof
