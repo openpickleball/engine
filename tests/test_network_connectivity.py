@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -15,13 +16,16 @@ from open_engine import (
     Match,
     MatchType,
     NetworkConnectivity,
+    Player,
     PlayerSummary,
     RatingEngine,
     RatingFormat,
+    RatingState,
     _math,
     reliability,
     replay,
 )
+from open_engine._connectivity import _network_connectivity
 
 DOUBLES = RatingFormat.DOUBLES
 START = date(2026, 1, 5)
@@ -533,3 +537,131 @@ def test_a_full_cache_drops_only_its_oldest_entry() -> None:
     for day in days:
         engine.player_summary("club00", DOUBLES, as_of=day)
     assert [key[1] for key in engine._connectivity] == days[-16:]
+
+
+# The order of players and contacts never matters (issue #225).
+
+
+def random_players(seed: int) -> tuple[dict[str, Player], Config]:
+    """Clubs with some contacts between them, in shuffled order, and a config."""
+    rng = random.Random(seed)
+    ids = [f"p{i:02d}" for i in range(rng.choice([1, 2, 12, 24]))]
+    rng.shuffle(ids)
+    clubs = {pid: rng.randrange(max(1, len(ids) // 6)) for pid in ids}
+    inside, across = rng.choice([0.2, 0.5]), rng.choice([0.0, 0.02, 0.06])
+    players = {}
+    for pid in ids:
+        player = players[pid] = Player(pid)
+        if rng.random() < 0.05:
+            continue  # no state in the format, though others can list them
+        state = player.ratings[DOUBLES] = RatingState(rating=3.5, rd=1.0)
+        for contacts in (state.partners, state.opponents):
+            for other in rng.sample(ids, len(ids)):  # pid itself included
+                if rng.random() < (inside if clubs[other] == clubs[pid] else across):
+                    # The window is 30 days, so 31 and 200 are stale.
+                    contacts[other] = END - timedelta(days=rng.choice([0, 1, 7, 30, 31, 200]))
+    cfg = Config(
+        diversity_window_days=30,
+        connectivity_min_shared_contacts=rng.choice([1, 2, 3]),
+        connectivity_min_contact_days=rng.choice([1, 2, 3]),
+        connectivity_min_outside_players=rng.choice([1, 3]),
+    )
+    return players, cfg
+
+
+def shuffled(players: dict[str, Player], rng: random.Random) -> dict[str, Player]:
+    """The same states, with the players and each contact dict in another order."""
+
+    def reorder(contacts: dict[str, date]) -> dict[str, date]:
+        return dict(rng.sample(list(contacts.items()), len(contacts)))
+
+    out = {}
+    for pid in rng.sample(list(players), len(players)):
+        out[pid] = Player(pid)
+        for rating_format, state in players[pid].ratings.items():
+            out[pid].ratings[rating_format] = replace(
+                state, partners=reorder(state.partners), opponents=reorder(state.opponents)
+            )
+    return out
+
+
+def reached(start: str, links: dict[str, set[str]]) -> set[str]:
+    """Everyone linked to start, directly or through others."""
+    found = {start}
+    while more := {b for a in found for b in links[a]} - found:
+        found |= more
+    return found
+
+
+def by_definition(players: dict[str, Player], cfg: Config) -> dict[str, NetworkConnectivity]:
+    """docs/behavior.md, "Network connectivity", read literally from the finished contacts."""
+    states = {pid: p.ratings[DOUBLES] for pid, p in players.items() if DOUBLES in p.ratings}
+    cutoff = END - timedelta(days=cfg.diversity_window_days)
+    met: dict[str, dict[str, date]] = {pid: {} for pid in states}
+    for a in states:
+        for b in states:
+            listed = [
+                contacts[y]
+                for x, y in ((a, b), (b, a))
+                for contacts in (states[x].partners, states[x].opponents)
+                if y in contacts and contacts[y] >= cutoff
+            ]
+            if a != b and listed:
+                met[a][b] = max(listed)
+
+    def tied(a: str, b: str) -> bool:
+        shared = set(met[a]) & set(met[b])
+        return len(shared) >= cfg.connectivity_min_shared_contacts and all(
+            len({met[x][w] for w in shared}) >= cfg.connectivity_min_contact_days for x in (a, b)
+        )
+
+    contacts = {a: set(met[a]) for a in met}
+    ties = {a: {b for b in met[a] if tied(a, b)} for a in met}
+    largest = max((len(reached(pid, contacts)) for pid in met), default=0)
+    out = {}
+    for pid in met:
+        pool, group = reached(pid, ties), reached(pid, contacts)
+        around = {w for u in pool for w in met[u]} - pool
+        fringe = {w for w in around if contacts[w] <= pool | around}
+        outside = around - fringe
+        days = {met[u][w] for u in pool for w in outside if w in met[u]}
+        main = 2 * len(group) >= largest
+        holds_most = 2 * len(pool | fringe) > len(group)
+        reaches_out = (
+            len(outside) >= cfg.connectivity_min_outside_players
+            and len(days) >= cfg.connectivity_min_contact_days
+        )
+        out[pid] = NetworkConnectivity(
+            pool_size=len(pool),
+            fringe_players=len(fringe),
+            outside_players=len(outside),
+            outside_days=len(days),
+            group_size=len(group),
+            in_main_network=main,
+            connected=bool(met[pid]) and main and (holds_most or reaches_out),
+        )
+    return out
+
+
+def test_contact_order_does_not_change_connectivity() -> None:
+    for seed in range(100):
+        players, cfg = random_players(seed)
+        found, largest = _network_connectivity(players, DOUBLES, END, cfg)
+        other = shuffled(players, random.Random(seed))
+        again, largest_again = _network_connectivity(other, DOUBLES, END, cfg)
+        assert list(again.items()) == list(found.items()), seed
+        assert largest_again == largest, seed
+
+
+def test_connectivity_matches_its_definition() -> None:
+    results = []
+    for seed in range(100):
+        players, cfg = random_players(seed)
+        found, largest = _network_connectivity(players, DOUBLES, END, cfg)
+        assert found == by_definition(players, cfg), seed
+        assert largest == max((c.group_size for c in found.values()), default=0), seed
+        results += found.values()
+    # The cases reach every part of the rule.
+    assert {c.connected for c in results} == {True, False}
+    assert {c.in_main_network for c in results} == {True, False}
+    assert any(c.pool_size > 1 and c.fringe_players and c.outside_players for c in results)
