@@ -95,7 +95,7 @@ initial_source_date = doubles.initial_source_date
 2. The match is not completed (a forfeit, retirement, or unfinished match): `MATCH_NOT_COMPLETED`.
 3. Its game format (scoring type, points to) is not in `cfg.allowed_game_formats`: `GAME_FORMAT_NOT_ACCEPTED`.
 4. It has the same content as an earlier counted match and `cfg.reject_content_duplicates` is on: `POSSIBLE_DUPLICATE`.
-5. It is self-reported, `cfg.self_reported_requires_both_teams` is on, and `confirmed_by` does not name a player from each team: `SELF_REPORTED_UNCONFIRMED`.
+5. It is self-reported, `cfg.self_reported_requires_both_teams` is on, and `confirmed_by` does not name a player from each team: `SELF_REPORTED_UNCONFIRMED` (see [Backend requirements](behavior.md#backend-requirements) for what the backend must do for the players who did not confirm).
 6. It is self-reported and the same two teams already have at least `cfg.self_reported_max_repeats` counted self-reported matches within the repeat window, before or after its date, in this format or in any format that shares its repeat count: `SELF_REPORTED_REPEAT_LIMIT` (see [Evidence weight](#evidence-weight)).
 
 Then, for each rating format the match updates (`_compute`, with the frozen players from `_frozen_players` and the two filters in `_gap_rejection`):
