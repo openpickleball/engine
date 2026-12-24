@@ -431,8 +431,8 @@ class Config:
                 raise ConfigError(_PARAMS_VERSION_FORM)
         # Store every number as the plain int or float of its own value, so
         # every later check, fingerprint(), and rating code read the same
-        # value (issue #107). A bool or a non-number is kept, and a spoofed
-        # number replaced, for the type checks below to reject.
+        # value (issue #107). A bool or a non-number is kept, for the type
+        # checks below to reject.
         for name in _CONFIG_NUMBER_FIELDS + _CONFIG_WHOLE_FIELDS + _CONFIG_OPTIONAL_NUMBER_FIELDS:
             object.__setattr__(self, name, _plain_number(getattr(self, name)))
         for name in _CONFIG_NUMBER_FIELDS:

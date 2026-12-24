@@ -16,6 +16,7 @@ from ._errors import InvalidSeedError
 from ._model import Player, RatingState
 from ._types import RatingFormat, _is_member, _safe_shown
 from ._validation import (
+    _is_exact_int,
     _is_finite_number,
     _is_id,
     _is_plain_date,
@@ -34,7 +35,7 @@ def _seed_type_broken(state: RatingState) -> str | None:
         "inherited_live_updates",
     ):
         value = getattr(state, name)
-        if not isinstance(value, int) or isinstance(value, bool):
+        if not _is_exact_int(value):
             return f"{name} must be an int"
     for name in ("partners", "opponents"):
         # Exactly dict: a subclass can report itself empty while holding items.
