@@ -63,8 +63,8 @@ New tests, all with synthetic ids, each in `"live"` and `"scheduled"` mode:
 | 1, row 1 | The base ledger of 10 matches gives 5 predictions in all four functions |
 | 1, row 2 | `record` rejects the uncapped format to 5001 with `GAME_FORMAT_NOT_ACCEPTED` |
 | 1, row 3 | With that row added, each function equals its result on the base ledger |
-| 1, row 4 | With a counted `best_of` of 3001 added: 6 predictions, the last with both chances NaN and a finite `expected`; `evaluate` and `fit_scale` score 6; `fit_win_calibration` uses 5 |
-| 1, row 5, and 2 | With a rejected row to 3000 and a cap of 3001, `match_win_probability`, patched in `_evaluation` to count calls, runs only once per returned prediction. The test counts calls, not seconds. |
+| 1, row 4 | With a counted `best_of` of 3001 added: 6 predictions, the last with both chances NaN and a finite `expected`; `evaluate` and `fit_scale` score 6; `fit_win_calibration` uses 5. The same holds with a counted uncapped game to 5001, under a `Config` that accepts that format. |
+| 1, row 5, and 2 | With a rejected row to 3000 and a cap of 3001, `match_win_probability`, patched in `_evaluation` to count calls, runs only once per returned prediction. In all four functions the calls are the same as without the row. The test counts calls, not seconds. |
 | 2 | The same count for rows rejected for other reasons: possible duplicate, self-reported unconfirmed, self-reported repeat limit, and partner gap |
 | 1 | A ledger whose only eligible row has no chance: `evaluate` scores 1, and `fit_win_calibration` raises its "no predictions" error |
 
