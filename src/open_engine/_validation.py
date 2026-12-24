@@ -23,10 +23,11 @@ from typing import TypeGuard, TypeVar, cast
 # - _number_broken(name, value): why value is not exactly an int or a float
 #   that is finite as a float, or None. For a raw value where a subclass is
 #   refused. Its callers (winprob._check_number among them) raise its message.
-# - _plain_number(value): an int or float subclass as exactly int or float,
-#   and anything else as it is. Where a subclass is accepted, call it once and
-#   give its result to a number predicate, since each of them rejects a
-#   subclass and an object whose __class__ only claims a number.
+# - _plain_number(value): an int or float subclass, other than a bool, as
+#   exactly int or float, and anything else as it is. Where a subclass is
+#   accepted, call it once and give its result to a number predicate, since
+#   each of them rejects a subclass and an object whose __class__ only claims
+#   a number.
 # - _is_config_number: exactly an int or a float, finite as a float.
 #   _is_config_whole: exactly an int that is also a config number.
 # - _is_finite_number: exactly an int, of any size, or exactly a finite float.
