@@ -28,6 +28,7 @@ The engine is the reference implementation of the OPEN rating method. Its output
 ### Fixed
 
 - A very large `GameFormat.cap` no longer makes `RatingEngine.predict_win_probability` slow, nor `game_win_probability` and `match_win_probability` for a `p` from 0 to 1. They looped over every score up to the cap, so a cap of 100,000 could take minutes. They now stop once no unfinished score has a probability above 0. For a capped format the time still grows with the square of `points_to`, and a `p` outside 0 to 1 can still be slow with a very large cap. No returned value changes (issue #191).
+- One row no longer stops `prequential_predictions`, `evaluate`, `fit_scale`, and `fit_win_calibration`. They computed a match's win probability before `record` could reject it, and raised `EvaluationError` when it was too large to compute. So a row in a game format the config does not accept could make them raise, or take minutes, for the whole ledger. Now a row that `record` rejects costs no win probability work. A counted match whose chance is too large to compute, such as one with a `best_of` of 3001, gets a prediction with `win_probability_raw` and `win_probability` both NaN. `evaluate` and `fit_scale` score it on point share, and `fit_win_calibration` skips it. A caller who relied on the error now gets that result instead. No other output changes, and no rating, `Config` field, fingerprint, or snapshot changes. See `docs/behavior.md`, "Prequential predictions" (issue #221).
 
 ### Security
 
