@@ -46,4 +46,4 @@ Not chosen:
 - Instructions and time for one `record` and one `player_summary`, before and after.
 - Live drive: covered by the gate and the comparison.
 
-Measured on the default branch: the shuffled states above, 2,000 random graphs at 2f483be, gave equal results in every case (`compare_conn.py`, which asserts it for each graph).
+Measured on the default branch: a scratch script built 2,000 other random graphs of the same kind, shuffled each one the same way, and asserted equal results at 2f483be. All 2,000 passed.
