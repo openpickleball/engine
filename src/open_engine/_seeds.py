@@ -89,9 +89,10 @@ def _reserved_source_broken(
       state is (the dates may differ: the engine creates a derived state
       only at the player's first category match, with the parent's date,
       and then refuses a parent reseed, and a parent reseed refreshes an
-      unplayed derived state a seed or snapshot holds; but a seed or
-      snapshot made before that refresh existed, or built by a caller, can
-      hold another date, and keeps it once played), an
+      unplayed derived state a seed or snapshot holds; but a seed made
+      before that refresh existed, or built by a caller, can hold another
+      date, and so can a snapshot that holds its state, and the state keeps
+      it once played), an
       undated state has a played parent, and an unplayed state has an RD
       of at least category_seed_rd.
     This does not check the rating or the date against the parent state's,
