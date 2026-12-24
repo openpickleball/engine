@@ -1,9 +1,10 @@
 """A late live match never moves stored dates back, and is flagged (issue #19).
 
-Live recording applies matches in arrival order. A match dated before a
-player's last match in its format is late: it still counts, but
-last_played, rd_as_of, and partner and opponent dates keep the newest date,
-and MatchResult.late is True. All player ids are synthetic.
+Live recording applies matches in arrival order. A match that counts and is
+dated before a player's last match in its format is late: last_played,
+rd_as_of, and partner and opponent dates keep the newest date, and
+MatchResult.late is True. A match with such a date can also be rejected, and
+then late is False. All player ids are synthetic.
 """
 
 from __future__ import annotations
