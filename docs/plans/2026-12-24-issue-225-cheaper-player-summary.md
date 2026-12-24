@@ -40,8 +40,8 @@ Not chosen:
 
 ## Proof
 
-- Contact order: random states of one format, with one-sided, self, stale, repeated, and stateless contacts. Shuffle the order of the players and of each `partners` and `opponents` dict, and compare the whole result, item order included. Check that the cases contain connected players, pools over 1, fringe players, and outside players. The test must fail when "keep the later date" is replaced with "keep the last one seen".
-- Pinned definition: compare the result with a direct, slow reading of the definition in the test (every tie from the finished graph, pools and groups as connected components), so a wrong skip fails.
+- Contact order: random states of one format, with one-sided, self, stale, repeated, and stateless contacts. Shuffle the order of the players and of each `partners` and `opponents` dict, and compare the whole result, item order included. Check that the cases contain connected players, pools over 1, fringe players, and outside players.
+- Pinned definition: compare the result with a direct, slow reading of the definition in the test (every tie from the finished graph, pools and groups as connected components), so a wrong skip fails. It must also fail when "keep the later date" is replaced with "keep the last one seen". The shuffle test cannot catch that: players are read in sorted order, and each one's partners before opponents, so shuffling the dicts does not reorder the dates of one pair.
 - Comparison with 2f483be on 2,000 random graphs, live and replayed ledgers, and the evaluation functions, on Python 3.11 and 3.13.
 - Instructions and time for one `record` and one `player_summary`, before and after.
 - Live drive: covered by the gate and the comparison.
