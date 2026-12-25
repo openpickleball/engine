@@ -59,6 +59,38 @@ def test_an_unpublished_label_is_rejected_without_echoing_it(label: str) -> None
     assert len(message) < 200
 
 
+def test_the_message_names_the_labels_a_subclass_lists() -> None:
+    class Listed(Config):
+        @classmethod
+        def published_sets(cls) -> tuple[str, ...]:
+            return ("made-up-a", "made-up-b")
+
+    with pytest.raises(ConfigError, match=UNPUBLISHED) as info:
+        Listed.published("v2")
+    assert str(info.value).endswith("(it publishes made-up-a, made-up-b)")
+
+
+class _Override(Exception):
+    """What the published_sets() override of a subclass raises."""
+
+
+class _Raising(Config):
+    @classmethod
+    def published_sets(cls) -> tuple[str, ...]:
+        raise _Override
+
+
+def test_an_error_from_a_subclass_published_sets_propagates() -> None:
+    with pytest.raises(_Override):
+        _Raising.published("v2")
+
+
+def test_a_subclass_published_sets_runs_only_for_an_unpublished_str() -> None:
+    assert _Raising.published("v1").params_version == "v1"
+    with pytest.raises(ConfigError, match="must be exactly a str, not int"):
+        _Raising.published(2)  # type: ignore[arg-type]
+
+
 def test_unknown_label_error_type_matches_from_parameter_set() -> None:
     data = json.loads((PARAMS_DIR / "v1.json").read_text(encoding="utf-8"))
     with pytest.raises(ConfigError, match=UNPUBLISHED) as loader:
