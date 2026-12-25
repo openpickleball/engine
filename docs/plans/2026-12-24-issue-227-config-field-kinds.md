@@ -13,7 +13,7 @@ The baseline is 2f483be (see the comment on the issue). No later merge changed a
 - A `Config` field with no declared kind fails when the package is imported. A field whose kind does not match its annotation fails a test.
 - Every error keeps its class, message, and order.
 - Every result is bit-identical, with no tolerance: ratings, RD, reliability, match results, imbalance, predictions, fits, digests, content keys, fingerprints, snapshots, and errors.
-- Pickles made on `main` load, and pickles of a config have the same bytes.
+- Pickles made on `main` load, and pickles of a config have the same bytes at an equal `PYTHONHASHSEED`. The order of `allowed_game_formats` in a pickle varies with the hash seed on `main` too.
 - `tests/api_surface.txt` does not change.
 - The two conversion paths stay apart: `from_dict` reads stored JSON, and the rebuild reads an object a caller may have changed.
 - `docs/parameters.md` describes the shorter steps. The matching change to `CLAUDE.md` waits for the maintainer, and each pull request says so.
@@ -45,7 +45,7 @@ Range checks are not part of a kind. They stay in the check helpers, since their
 - `src/open_engine/_config.py`: as above.
 - `tests/test_config_field_kinds.py`: new, see Proof.
 - `tests/test_config_checks.py` and `tests/test_config_immutable.py`: the lists of field names come from the field annotations (`f.type`), not from the engine's tables, so they stay an independent check of the metadata. `DAY_FIELDS` is every whole number field whose name ends in `_days`, except `connectivity_min_contact_days`, which counts contact dates and has no day limit.
-- `docs/parameters.md`: step 1 of "Adding a `Config` field" says to give the field its kind, and step 9 drops the two test lists.
+- `docs/parameters.md`: step 1 of "Adding a `Config` field" says to give the field its kind, and what a field that no kind covers needs by hand. Step 9 drops the two test lists that now come from the annotations, names the lists that are still kept by hand, and names the cases in which a test needs an exception.
 - This plan.
 
 `CAPS` in `scripts/check_parameter_caps.py` stays a list. Whether a retune may move a field is a decision for each field, and its test already fails when one is missing.

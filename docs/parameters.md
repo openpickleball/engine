@@ -147,7 +147,10 @@ The pull request that adds the field carries every published set over. It change
    - A range check goes in the `Config` check helper for the field's group. Name it in that helper's docstring.
    - A mapping keyed by another enum needs a new kind constant, and a name for the enum's members in `_ENUM_KEY_LABELS`.
    - A mapping keyed by whole numbers has the kind `_BY_GAME_LENGTH`, which checks only that it is a mapping of finite numbers. It needs its own store step, like `Config._store_game_lengths`, and its own conversion in `Config.from_dict`. The code there handles `game_length_weights` alone.
-   - A type that no kind covers needs a kind constant, with its name in `_FIELD_KINDS`, and a check. Unless it is a str, it also needs a conversion in `Config.from_dict`, a step in `_rebuilt_config`, and a case in `norm()` if that has none for it.
+   - A type that no kind covers, such as `int | None`, needs a kind constant, with its name in `_FIELD_KINDS`, and a check. The rest depends on its values:
+     - A number is also stored through `_plain_number` in `Config._check_scalar_fields`, before its check.
+     - A value whose `to_dict()` form is not its own type needs a conversion in `Config.from_dict`, and a case in `norm()` if that has none for it.
+     - A value that is not `None`, a bool, a number, or a str needs a step in `_rebuilt_config`.
    - `_GAME_FORMATS` and `_LABEL` are for the fields that have them now. The code names those fields one by one, so another one would not be checked.
 2. In each `src/open_engine/params/v<N>.json`, add the field to `parameters` at its default, as `to_dict()` writes it. Keep the keys sorted. Change nothing else there yet.
 3. Get the new fingerprints. The first line is for `Config()`, and there is one more for each set:
@@ -176,7 +179,21 @@ The pull request that adds the field carries every published set over. It change
    - The asserted fingerprints in `tests/test_parameter_identity.py`, `tests/test_verified_reliability_cap.py`, and `tests/test_check_installed_wheel.py`.
    - The example under [The loader](#the-loader) on this page, and step 4 of "Making a release" in [releasing.md](releasing.md).
 8. Leave the fingerprints that are history: `_EARLIER_PARAMETER_FINGERPRINTS`, `RELEASED`, `CHANGELOG.md` entries already there, `docs/plans/`, the table of pins from 1.0.0 above, and in PARAMETERS.md the "Earlier parameter fingerprints" lines and the evaluation's fingerprints. Leave the inputs of the tests that reject a malformed fingerprint too. `git grep <old>` then finds only these.
-9. Add the field to `CAPS` in `scripts/check_parameter_caps.py` (`None` for no move). A field with a cap also goes in the table under [Change caps](#change-caps). Give the field a value in `_other_value` in `tests/test_parameter_identity.py` when its default is not a bool, an int, or a float (`None` and every mapping included), or when a small step from the default breaks its range. An optional number field also needs one in `OPTIONAL_VALUES` in `tests/test_plain_numbers.py`. The lists of fields in the `Config` tests come from the annotations. An annotation new to `Config` goes in `EXPECTED` in `tests/test_config_field_kinds.py` and in the lists at the top of `tests/test_config_checks.py`. The name of a `_DAYS` field ends in `_days`. A `_WHOLE` field with such a name is an exception that both files must name. Another mapping keyed by whole numbers also goes in the test in `tests/test_config_field_kinds.py` that names the fields with steps of their own.
+9. Add the field to the lists and tables that need it:
+   - `CAPS` in `scripts/check_parameter_caps.py` (`None` for no move). A field with a cap also goes in the table under [Change caps](#change-caps).
+   - `_other_value` in `tests/test_parameter_identity.py`, when the default is not a bool, an int, or a float (`None` and every mapping included), or when a small step from the default breaks its range.
+   - `expected` in `test_defaults_and_fingerprint_do_not_change` in `tests/test_config_checks.py`, for a field that is not a mapping.
+   - `_extremes` in `tests/test_config_checks_review.py`, for a number or a mapping, at its upper bound.
+   - `OPTIONAL_VALUES` in `tests/test_plain_numbers.py`, for an optional number.
+   - The names in `test_config_bool_fields_exact` in `tests/test_exact_input_types.py`, for a bool.
+   - `CONFIG_NUMBERS` in `tests/test_number_checks_real_type.py`, for a mapping.
+   - For a mapping keyed by an enum: `MAPPINGS` in `tests/test_exact_input_review2.py`, and the cases of `test_config_rejects_enum_non_member_keys` in `tests/test_exact_input_review.py` and of `test_mapping_values_must_be_config_numbers` in `tests/test_config_checks.py`.
+
+   The lists at the top of `tests/test_config_checks.py`, its `DAY_FIELDS`, `MAPPING_FIELDS` in `tests/test_config_immutable.py`, and the lists in `tests/test_config_field_kinds.py` come from the annotations. They need an edit only in these cases:
+   - An annotation new to `Config` goes in `EXPECTED` in `tests/test_config_field_kinds.py` and in the lists at the top of `tests/test_config_checks.py`.
+   - A second kind for an annotation already in `EXPECTED`, such as a str that is not a label, needs an exception for the field in the tests of that file that use `EXPECTED`.
+   - The name of a `_DAYS` field ends in `_days`. A `_WHOLE` field with such a name is an exception that `tests/test_config_checks.py` and `tests/test_config_field_kinds.py` must name.
+   - Another mapping keyed by whole numbers goes in `test_kinds_with_their_own_steps_hold_only_the_fields_those_steps_name`.
 10. Run `python tests/test_api_surface.py` to record the new signature in `tests/api_surface.txt`.
 11. Replace the pins that hash the whole `Config` payload or hold its `fingerprint()`. A version change moves none of them: they leave the version out or are computed with `PIN_VERSION` from `tests/helpers.py`, which stays as it is. Run the suite: each failing test prints the new value of the first pin it finds wrong. Take it only for the pins below, since any other failure is a real one, and repeat until they pass.
    - `Config.fingerprint()` pins: `tests/test_config_checks.py`, `tests/test_config_checks_review.py`, `tests/test_config_checks_review2.py`, `tests/test_config_float_override.py`, `tests/test_config_immutable.py`, `tests/test_exact_input_plain_unchanged.py`, `tests/test_float_summation.py`, `tests/test_int_config_overflow.py`, `tests/test_plain_numbers.py`, and `PIN_FINGERPRINT` in `tests/test_config_rebuilt_at_entry.py`.
