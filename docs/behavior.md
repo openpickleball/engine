@@ -288,7 +288,7 @@ Authoritative ratings come from scheduled replays (see `Config.replay_interval_d
 
 ## Imported ratings and reliability display
 
-PlayerSummary.reliability is always OPEN-earned. An imported external reliability is shown separately, in PlayerSummary.imported_reliability, only while it is higher than OPEN-earned reliability before the verified match cap (see [Reliability caps](#reliability-caps)), both as displayed (rounded to 1 place), and the import is within the carry limits in Config; otherwise that field is None. It is not carried before its capture date, measured at the same reference date as reliability (see [Reference dates](#reference-dates)), so an unplayed import captured after the last replay is not shown by default; replay rejects such seeds. An external reliability never sets OPEN RD: an imported seed's RD is always Config.external_seed_rd.
+PlayerSummary.reliability is always OPEN-earned. An imported external reliability is shown separately, in PlayerSummary.imported_reliability, only while it is carried (see [`PlayerSummary` fields](#playersummary-fields)); otherwise that field is None. It is not carried before its capture date, measured at the same reference date as reliability (see [Reference dates](#reference-dates)), so an unplayed import captured after the last replay is not shown by default; replay rejects such seeds. An external reliability never sets OPEN RD: an imported seed's RD is always Config.external_seed_rd.
 
 ## Seed rules
 
@@ -477,7 +477,10 @@ Raises ReferenceDateError when as_of is None and the engine was never replayed, 
 ### `PlayerSummary` fields
 
 - reliability is always OPEN-earned, after each cap that applies (see [Reliability caps](#reliability-caps)).
-- imported_reliability is the imported external reliability, rounded to 1 place, while it is carried, otherwise None. It is carried when it was captured on or before the reference date (player_summary's as_of, else the later of the engine's calculated_as_of and the player's last_played), is fresh, is within the carry match limit, and is higher than the earned value before the verified match cap. It is shown separately and never replaces or converts into reliability.
+- imported_reliability is the imported external reliability, rounded to 1 place, while it is carried, otherwise None. It is shown separately and never replaces or converts into reliability. It is carried when all of these hold at the reference date (player_summary's as_of, else the later of the engine's calculated_as_of and the player's last_played):
+  - It was captured on or before that date, and at most Config.import_reliability_max_age_days (365 by default) before it.
+  - The state has fewer than Config.import_reliability_carry_matches (10 by default) matches played in the format.
+  - It is higher than the earned value before the verified match cap (see [Reliability caps](#reliability-caps)), both as displayed (rounded to 1 place).
 - connectivity is always reported (see [`NetworkConnectivity` fields](#networkconnectivity-fields)).
 - established says whether the player meets the rule in [Established](#established). It is a label only and changes no rating.
 - live_updates_since_recalculation counts the live updates since the last replay that are in the state's rating: the state's own live_updates_since_replay plus its inherited_live_updates, which for a category state derived from overall doubles is the parent's live count when the state was derived. It is 0 right after a replay.
