@@ -17,7 +17,7 @@ Domain skills: none applies. The change has no framework, UI, API, database, aut
 - `Config(...)` judges each mapping field by its real type. An object that only claims to be a mapping gets `ConfigError` ("<field> must be a mapping"), and none of its own methods or properties run.
 - Every real mapping is accepted as before: dict, `MappingProxyType`, `_FrozenMapping`, `UserDict`, a `Mapping` subclass, and a class registered with `Mapping.register`.
 - In `replay_info`, `config_version` and then `config_fingerprint` must be exactly a str, each checked just before its own comparison. Another type gives `SnapshotError` "must be a str". A str that differs keeps "must equal ...". The order of the checks stays.
-- `Config == other` is False, with no error, when `other` only claims to be a `Config`. A real `Config` subclass compares as before.
+- When `other` only claims to be a `Config`, `Config.__eq__` does not read it and gives `NotImplemented`. So `Config == other` is False, with no error, unless `other` has its own `__eq__`, which Python then asks. A `weakref.proxy` of an equal `Config` still compares equal that way. A real `Config` subclass compares as before.
 - Every valid input keeps its result, and every other bad input keeps its error class, message, and order.
 - No signature, field, `Config` value, fingerprint, digest, or snapshot schema changes. `snapshot_version` stays 9.
 - The full suite passes on Python 3.11, 3.12, and 3.13.

@@ -696,10 +696,11 @@ def _snap_replay_info(
     """
     replay_info read from a snapshot, null exactly when calculated_as_of is.
 
-    In order: as_of equals calculated_as_of; config_version and
-    config_fingerprint equal the header's; params_version is a str or
-    null, then equals cfg's; parameter_fingerprint is a str, then equals
-    cfg's parameter_fingerprint(); then the counts and net_rating_created.
+    In order: as_of equals calculated_as_of; config_version is a str, then
+    equals the header's; config_fingerprint is a str, then equals the
+    header's; params_version is a str or null, then equals cfg's;
+    parameter_fingerprint is a str, then equals cfg's
+    parameter_fingerprint(); then the counts and net_rating_created.
     The label and the parameter fingerprint are checked against the given
     config, never taken from the snapshot.
     """
@@ -713,9 +714,9 @@ def _snap_replay_info(
     raw = _snap_object(value, path, _REPLAY_INFO_KEYS)
     if _snap_date(raw["as_of"], f"{path}.as_of") != calculated_as_of:
         raise SnapshotError(f"{path}.as_of must equal calculated_as_of")
-    if raw["config_version"] != version:
+    if _snap_str(raw["config_version"], f"{path}.config_version") != version:
         raise SnapshotError(f"{path}.config_version must equal config_version")
-    if raw["config_fingerprint"] != fingerprint:
+    if _snap_str(raw["config_fingerprint"], f"{path}.config_fingerprint") != fingerprint:
         raise SnapshotError(f"{path}.config_fingerprint must equal config_fingerprint")
     params_version = _snap_opt_str(raw["params_version"], f"{path}.params_version")
     if params_version != cfg.params_version:

@@ -428,7 +428,7 @@ class Config:
         Read each mapping field once, as (key, plain value) pairs.
 
         For each field in _CONFIG_MAPPING_FIELDS, in order: it must be a
-        mapping, then every value a finite number.
+        mapping by its real type, then every value a finite number.
         """
         # The mapping and format helpers check types and keys and store
         # read-only copies. Keys and format entries are stored as their own
@@ -441,7 +441,9 @@ class Config:
         pairs: dict[str, list[tuple[object, object]]] = {}
         for name in _CONFIG_MAPPING_FIELDS:
             value = getattr(self, name)
-            if not isinstance(value, Mapping):
+            # Its real type, not isinstance, which a __class__ property can
+            # fool. A type registered with Mapping counts as a mapping.
+            if not issubclass(type(value), Mapping):
                 raise ConfigError(f"{name} must be a mapping")
             pairs[name] = [(key, _plain_number(item)) for key, item in value.items()]
             if not all(_is_config_number(item) for _, item in pairs[name]):
@@ -780,9 +782,10 @@ class Config:
         return hashlib.sha256(text.encode()).hexdigest()[:16]
 
     def __eq__(self, other: object) -> bool:
-        if not isinstance(other, Config):
+        # Its real type, so an object that only claims to be a Config is not read here.
+        if not issubclass(type(other), Config):
             return NotImplemented
-        return self._canonical() == other._canonical()
+        return self._canonical() == cast(Config, other)._canonical()
 
     def __hash__(self) -> int:
         return hash(self._canonical())
