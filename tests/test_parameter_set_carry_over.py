@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-import open_engine._config as config_module
+import open_engine._parameter_sets as sets_module
 from open_engine import (
     Config,
     ConfigError,
@@ -141,7 +141,7 @@ def _parameters(label: str) -> dict[str, object]:
 
 
 def _entries(label: str) -> list[Entry]:
-    return [entry for entry in config_module._EARLIER_PARAMETER_FINGERPRINTS if entry[0] == label]
+    return [entry for entry in sets_module._EARLIER_PARAMETER_FINGERPRINTS if entry[0] == label]
 
 
 @pytest.mark.parametrize("label", Config.published_sets())
@@ -151,8 +151,8 @@ def test_every_published_set_is_carried_over_by_the_rule(label: str) -> None:
         carry_problems(
             label,
             _parameters(label),
-            dict(config_module._PUBLISHED_PARAMETER_SETS)[label],
-            config_module._EARLIER_PARAMETER_FINGERPRINTS,
+            dict(sets_module._PUBLISHED_PARAMETER_SETS)[label],
+            sets_module._EARLIER_PARAMETER_FINGERPRINTS,
             RELEASED[label],
             {**Config().to_dict(), **EARLIER_DEFAULTS},
         )
@@ -162,15 +162,15 @@ def test_every_published_set_is_carried_over_by_the_rule(label: str) -> None:
 
 def test_every_released_or_earlier_label_is_published_or_retired() -> None:
     published = set(Config.published_sets())
-    labels = {label for label, _, _ in config_module._EARLIER_PARAMETER_FINGERPRINTS}
+    labels = {label for label, _, _ in sets_module._EARLIER_PARAMETER_FINGERPRINTS}
     assert labels | set(RELEASED) <= published | RETIRED
     assert not RETIRED & published
 
 
 def test_no_fingerprint_is_on_record_twice() -> None:
     recorded = [
-        *(fingerprint for _, fingerprint in config_module._PUBLISHED_PARAMETER_SETS),
-        *(fingerprint for _, fingerprint, _ in config_module._EARLIER_PARAMETER_FINGERPRINTS),
+        *(fingerprint for _, fingerprint in sets_module._PUBLISHED_PARAMETER_SETS),
+        *(fingerprint for _, fingerprint, _ in sets_module._EARLIER_PARAMETER_FINGERPRINTS),
     ]
     assert len(recorded) == len(set(recorded))
 
@@ -366,7 +366,7 @@ def _register_section(label: str) -> list[str]:
 
 @pytest.mark.parametrize("label", Config.published_sets())
 def test_the_register_lists_the_earlier_fingerprints(label: str) -> None:
-    line = _register_line(label, config_module._EARLIER_PARAMETER_FINGERPRINTS)
+    line = _register_line(label, sets_module._EARLIER_PARAMETER_FINGERPRINTS)
     assert _register_section(label).count(line) == 1, line
 
 
@@ -393,8 +393,8 @@ def _earlier_file() -> dict[str, object]:
 def _patch_tables(
     monkeypatch: pytest.MonkeyPatch, current: str, earlier: tuple[Entry, ...]
 ) -> None:
-    monkeypatch.setattr(config_module, "_PUBLISHED_PARAMETER_SETS", (("v1", current),))
-    monkeypatch.setattr(config_module, "_EARLIER_PARAMETER_FINGERPRINTS", earlier)
+    monkeypatch.setattr(sets_module, "_PUBLISHED_PARAMETER_SETS", (("v1", current),))
+    monkeypatch.setattr(sets_module, "_EARLIER_PARAMETER_FINGERPRINTS", earlier)
 
 
 def test_a_file_from_an_earlier_release_says_what_to_do(monkeypatch: pytest.MonkeyPatch) -> None:

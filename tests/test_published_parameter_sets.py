@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-import open_engine._config as config_module
+import open_engine._parameter_sets as sets_module
 from open_engine import Config, ConfigError, __version__
-from open_engine._config import _PUBLISHED_PARAMETER_SETS
+from open_engine._parameter_sets import _PUBLISHED_PARAMETER_SETS
 
 PARAMS_DIR = Path(__file__).resolve().parents[1] / "src" / "open_engine" / "params"
 V1_FINGERPRINT = "f9149f3c38a01efc"
@@ -59,6 +59,38 @@ def test_an_unpublished_label_is_rejected_without_echoing_it(label: str) -> None
     assert len(message) < 200
 
 
+def test_the_message_names_the_labels_a_subclass_lists() -> None:
+    class Listed(Config):
+        @classmethod
+        def published_sets(cls) -> tuple[str, ...]:
+            return ("made-up-a", "made-up-b")
+
+    with pytest.raises(ConfigError, match=UNPUBLISHED) as info:
+        Listed.published("v2")
+    assert str(info.value).endswith("(it publishes made-up-a, made-up-b)")
+
+
+class _Override(Exception):
+    """What the published_sets() override of a subclass raises."""
+
+
+class _Raising(Config):
+    @classmethod
+    def published_sets(cls) -> tuple[str, ...]:
+        raise _Override
+
+
+def test_an_error_from_a_subclass_published_sets_propagates() -> None:
+    with pytest.raises(_Override):
+        _Raising.published("v2")
+
+
+def test_a_subclass_published_sets_runs_only_for_an_unpublished_str() -> None:
+    assert _Raising.published("v1").params_version == "v1"
+    with pytest.raises(ConfigError, match="must be exactly a str, not int"):
+        _Raising.published(2)  # type: ignore[arg-type]
+
+
 def test_unknown_label_error_type_matches_from_parameter_set() -> None:
     data = json.loads((PARAMS_DIR / "v1.json").read_text(encoding="utf-8"))
     with pytest.raises(ConfigError, match=UNPUBLISHED) as loader:
@@ -82,7 +114,7 @@ def test_a_published_label_with_no_packaged_file_raises_config_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        config_module,
+        sets_module,
         "_PUBLISHED_PARAMETER_SETS",
         (*_PUBLISHED_PARAMETER_SETS, ("v999", "0123456789abcdef")),
     )
@@ -94,7 +126,7 @@ def test_a_published_label_with_no_packaged_file_raises_config_error(
 def test_a_packaged_file_that_is_not_json_raises_config_error(
     text: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(config_module, "_packaged_parameter_set_text", lambda label: text)
+    monkeypatch.setattr(sets_module, "_packaged_parameter_set_text", lambda label: text)
     with pytest.raises(ConfigError, match="Parameter set v1 could not be read"):
         Config.published("v1")
 
@@ -104,8 +136,6 @@ def test_a_packaged_file_goes_through_the_loader_checks(
 ) -> None:
     data = json.loads((PARAMS_DIR / "v1.json").read_text(encoding="utf-8"))
     data["parameter_fingerprint"] = "0" * 16
-    monkeypatch.setattr(
-        config_module, "_packaged_parameter_set_text", lambda label: json.dumps(data)
-    )
+    monkeypatch.setattr(sets_module, "_packaged_parameter_set_text", lambda label: json.dumps(data))
     with pytest.raises(ConfigError, match="differs from the published"):
         Config.published("v1")

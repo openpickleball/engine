@@ -17,7 +17,7 @@ from typing import cast
 
 import pytest
 
-import open_engine._config as config_module
+import open_engine._config_rebuild as rebuild_module
 from helpers import PIN_VERSION
 from open_engine import (
     Config,
@@ -476,14 +476,14 @@ def test_each_public_call_rebuilds_once(
     plain_points: dict[str, Callable[[Config | None], object]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    original = config_module._rebuilt_config
+    original = rebuild_module._rebuilt_config
     seen: list[Config] = []
 
     def counted(cfg: Config) -> Config:
         seen.append(cfg)
         return original(cfg)
 
-    monkeypatch.setattr(config_module, "_rebuilt_config", counted)
+    monkeypatch.setattr(rebuild_module, "_rebuilt_config", counted)
     cfg = Config()
     plain_points[name](cfg)
     assert seen == [cfg]
@@ -496,14 +496,14 @@ def test_a_none_config_is_not_rebuilt(
     plain_points: dict[str, Callable[[Config | None], object]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    original = config_module._rebuilt_config
+    original = rebuild_module._rebuilt_config
     seen: list[Config] = []
 
     def counted(cfg: Config) -> Config:
         seen.append(cfg)
         return original(cfg)
 
-    monkeypatch.setattr(config_module, "_rebuilt_config", counted)
+    monkeypatch.setattr(rebuild_module, "_rebuilt_config", counted)
     plain_points[name](None)
     assert seen == []
 

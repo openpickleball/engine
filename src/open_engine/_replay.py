@@ -12,7 +12,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
-from ._config import Config, _config_or_default, _config_shape
+from ._config import Config
+from ._config_rebuild import _config_or_default, _config_shape
 from ._engine import RatingEngine, _load_snapshot
 from ._errors import LedgerConflictError, ReferenceDateError, SnapshotError
 from ._ledger import _ledger, _match_digest

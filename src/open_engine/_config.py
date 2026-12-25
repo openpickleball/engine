@@ -1,5 +1,5 @@
 """
-Config, its tables and limits, and the helpers that check and rebuild it.
+Config, its tables and limits, and the helpers that check and convert its values.
 
 Reference implementation: outputs are not OPEN ratings, and ratings are
 provisional (see "Status" in docs/behavior.md).
@@ -8,18 +8,22 @@ provisional (see "Status" in docs/behavior.md).
 from __future__ import annotations
 
 import hashlib
-import importlib.resources
 import json
 import math
-import re
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, fields
 from enum import Enum
-from types import MemberDescriptorType
 from typing import TypeVar, cast
 
 from ._errors import ConfigError
+from ._parameter_sets import (
+    _PARAMS_VERSION,
+    _PARAMS_VERSION_FORM,
+    _checked_parameter_set,
+    _published_labels,
+    _published_parameter_set,
+)
 from ._types import ALL_GAME_FORMATS, MatchType, ScoringType, _is_member
 from ._validation import (
     _MAX_DAYS,
@@ -107,13 +111,6 @@ _INT_BONUS_LIMIT_TEXT = "2**511"
 _MAX_GAME_COUNT = sys.maxsize
 
 
-# The form of Config.params_version: v, then a positive whole number in
-# ASCII digits with no leading zero. fullmatch, so no trailing newline passes.
-_PARAMS_VERSION = re.compile(r"v[1-9][0-9]*")
-_PARAMS_VERSION_FORM = (
-    "params_version must be None or v<N>, with N a positive whole number "
-    "and no leading zero, such as v1"
-)
 # Type failures that keep the message an earlier release already raised.
 _CONFIG_TYPE_MESSAGES = {
     "established_reliability_threshold": (
@@ -884,77 +881,8 @@ class Config:
                 that do not hash to the fingerprint. See docs/behavior.md, "Config
                 validation".
         """
-        # Exactly dict and exactly str keys, as in from_dict(), checked
-        # before any lookup so no caller code runs.
-        if type(data) is not dict:
-            raise ConfigError(
-                f"Parameter set must be a mapping, exactly a dict, not {_type_name(data)}"
-            )
-        odd = sorted({_type_name(key) for key in data if type(key) is not str})
-        if odd:
-            raise ConfigError(f"Parameter set has unknown keys: keys of type {', '.join(odd)}")
-        missing = sorted(set(_PARAMETER_SET_KEYS) - set(data))
-        if missing:
-            raise ConfigError(f"Parameter set has missing keys: {', '.join(missing)}")
-        label = data["params_version"]
-        recorded = data["parameter_fingerprint"]
-        params = data["parameters"]
-        # A None label would load as an unlabelled config, so the label
-        # must be a str here, not only None or a str as Config allows.
-        for name, value in (("params_version", label), ("parameter_fingerprint", recorded)):
-            if type(value) is not str:
-                raise ConfigError(
-                    f"Parameter set {name} must be exactly a str, not {_type_name(value)}"
-                )
-        if type(params) is not dict:
-            raise ConfigError(
-                f"Parameter set parameters must be exactly a dict, not {_type_name(params)}"
-            )
-        odd = sorted({_type_name(key) for key in params if type(key) is not str})
-        if odd:
-            raise ConfigError(
-                f"Parameter set parameters has unknown keys: keys of type {', '.join(odd)}"
-            )
-        # The labels come from the file's own params_version and the running
-        # package, never from the values.
-        smuggled = sorted(name for name in _CONFIG_LABEL_FIELDS if name in params)
-        if smuggled:
-            raise ConfigError(
-                f"Parameter set parameters must not hold {', '.join(smuggled)}:"
-                " the labels come from params_version and the running package"
-            )
-        # Both passed the exact str check above.
-        label = cast(str, label)
-        recorded = cast(str, recorded)
-        # Neither str is echoed until it has passed its form check, so a
-        # message never grows with the caller's input.
-        if _FINGERPRINT_FORM.fullmatch(recorded) is None:
-            raise ConfigError(
-                "Parameter set parameter_fingerprint must be exactly 16 lowercase hex characters"
-            )
-        if _PARAMS_VERSION.fullmatch(label) is None:
-            raise ConfigError(
-                "Parameter set params_version must be v<N>, with N a positive whole"
-                " number and no leading zero, such as v1"
-            )
-        published = dict(_PUBLISHED_PARAMETER_SETS).get(label)
-        if published is None:
-            raise ConfigError(
-                "Parameter set params_version is not a parameter set this release publishes"
-                f" (it publishes {', '.join(name for name, _ in _PUBLISHED_PARAMETER_SETS)})"
-            )
-        if recorded != published:
-            advice = ""
-            if any((label, recorded) == entry[:2] for entry in _EARLIER_PARAMETER_FINGERPRINTS):
-                advice = (
-                    ". It is an earlier fingerprint of the same set, from before a release"
-                    f' added Config fields: load the set with Config.published("{label}")'
-                )
-            raise ConfigError(
-                f"Parameter set {label} parameter_fingerprint {recorded!r} differs from"
-                f" the published {published!r}{advice}"
-            )
-        cfg = cls.from_dict({**params, "version": __version__, "params_version": label})
+        values, label, recorded = _checked_parameter_set(data, _CONFIG_LABEL_FIELDS)
+        cfg = cls.from_dict(values)
         computed = cfg.parameter_fingerprint()
         if computed != recorded:
             raise ConfigError(
@@ -990,17 +918,12 @@ class Config:
             raise ConfigError(f"Parameter set label must be exactly a str, not {_type_name(label)}")
         # Only a label from the table names a file, so no caller string
         # reaches a path, and the message never grows with the input.
-        if label not in dict(_PUBLISHED_PARAMETER_SETS):
+        if label not in _published_labels():
             raise ConfigError(
                 "Parameter set label is not a parameter set this release publishes"
                 f" (it publishes {', '.join(cls.published_sets())})"
             )
-        try:
-            data = json.loads(_packaged_parameter_set_text(label))
-        except (OSError, ValueError, RecursionError) as exc:
-            raise ConfigError(
-                f"Parameter set {label} could not be read from the installed package: {exc}"
-            ) from exc
+        data = _published_parameter_set(label)
         return cls.from_parameter_set(data)
 
     @classmethod
@@ -1011,38 +934,7 @@ class Config:
         Each one loads with published(). The tuple is the same on every call
         within a release.
         """
-        return tuple(label for label, _ in _PUBLISHED_PARAMETER_SETS)
-
-
-def _packaged_parameter_set_text(label: str) -> str:
-    """The text of the packaged file for a published label, read as UTF-8."""
-    resource = importlib.resources.files(_PACKAGE) / _PARAMS_DIRECTORY / f"{label}.json"
-    return resource.read_text(encoding="utf-8")
-
-
-# The package that ships the parameter set files, and their directory in it.
-_PACKAGE = "open_engine"
-_PARAMS_DIRECTORY = "params"
-# The keys from_parameter_set() reads from a parameter set.
-_PARAMETER_SET_KEYS = ("params_version", "parameter_fingerprint", "parameters")
-# The form of a parameter_fingerprint(): 16 lowercase hex characters.
-_FINGERPRINT_FORM = re.compile(r"[0-9a-f]{16}")
-# The parameter sets this release publishes, as (params_version,
-# parameter_fingerprint) pairs in label order. A new set is published by
-# adding its file under src/open_engine/params/, its PARAMETERS.md entry,
-# its path in PACKAGE_FILES in scripts/check_wheel.py, and its pair here,
-# in one release. tests/test_parameter_set_binding.py checks that this
-# table and the packaged files match.
-_PUBLISHED_PARAMETER_SETS: tuple[tuple[str, str], ...] = (("v1", "f9149f3c38a01efc"),)
-# The fingerprints published sets had in earlier releases, as (label, earlier
-# parameter_fingerprint, names of the fields the change after it added),
-# oldest first. A release that adds a Config field carries each set over: the
-# pair above takes the new fingerprint, and the old one stays here for good.
-# Only released fingerprints go here, so a second field added before the same
-# release joins the last entry's names. docs/parameters.md, "A release that
-# changes the Config payload", has the rule and the steps, and
-# tests/test_parameter_set_carry_over.py checks them.
-_EARLIER_PARAMETER_FINGERPRINTS: tuple[tuple[str, str, tuple[str, ...]], ...] = ()
+        return _published_labels()
 
 
 def _declared_kinds(cls: type) -> dict[str, Mapping[str, object]]:
@@ -1085,8 +977,6 @@ _CONFIG_ENUM_KEYS = {
     if "keyed_by" in kind
 }
 
-_CONFIG_FIELD_NAMES = frozenset(_CONFIG_KINDS)
-
 
 def _config_enum_key(key: object, kind: type[Enum], name: str) -> Enum | None:
     """
@@ -1108,187 +998,6 @@ def _config_enum_key(key: object, kind: type[Enum], name: str) -> Enum | None:
     if isinstance(key, str):
         raise ConfigError(f"{name} has an unknown key")
     return None
-
-
-def _require_config(cfg: object) -> Config:
-    """
-    A rebuilt copy of cfg when it is exactly a Config with only its fields.
-
-    Raises ConfigError otherwise, or when the rebuild does (see
-    _rebuilt_config). An entry point that drains a caller iterable calls it
-    only after it has read matches and seed_players (issue #122), with
-    _config_shape as its early check.
-    """
-    return _rebuilt_config(_config_shape_checked(cfg))
-
-
-def _config_shape(cfg: object) -> Config | None:
-    """None for None, else cfg after the type and field checks, not rebuilt."""
-    return None if cfg is None else _config_shape_checked(cfg)
-
-
-def _config_shape_checked(cfg: object) -> Config:
-    """
-    cfg when it is exactly a Config with only its fields; ConfigError otherwise.
-
-    A subclass can run its own methods: store a value after __post_init__
-    made every number plain, or override fingerprint, _payload, or __eq__
-    (issue #118). An exact Config must also hold nothing in its instance
-    __dict__ but its own fields: another entry there could hide
-    fingerprint, _payload, or the field list (__dataclass_fields__).
-    """
-    if type(cfg) is not Config:
-        raise ConfigError(f"cfg must be exactly a Config, not {_type_name(cfg)}")
-    held = vars(cfg)
-    # An exact dict, so __len__ and __iter__ cannot hide an entry.
-    if (
-        type(held) is not dict
-        or len(held) != len(_CONFIG_FIELD_NAMES)
-        or not all(type(name) is str and name in _CONFIG_FIELD_NAMES for name in held)
-    ):
-        raise ConfigError("cfg has attributes that are not Config fields")
-    return cfg
-
-
-# The _data slot of _FrozenMapping, read without calling any method of the
-# object that holds it (issue #122).
-_FROZEN_DATA = cast(MemberDescriptorType, vars(_FrozenMapping)["_data"])
-
-
-def _leaf_value(name: str, value: object) -> object:
-    """
-    One stored Config leaf as a plain value, judged by its real type alone.
-
-    An exact bool, an exact str, and None are kept; a real int or float
-    subclass becomes the plain int or float of its own value. Anything else
-    raises ConfigError. Only type(), issubclass(), and int's and float's own
-    methods run, so no caller code does (issue #122). Config(...) then
-    checks the plain value as it checks a constructor argument.
-    """
-    real = type(value)
-    if real is bool or real is str or value is None:
-        return value
-    if issubclass(real, int):
-        return int.__int__(cast(int, value))
-    if issubclass(real, float):
-        return float.__float__(cast(float, value))
-    raise ConfigError(f"cfg.{name} must hold a plain value, not {_type_name(value)}")
-
-
-def _leaf_member(name: str, value: object, kind: type[Enum]) -> object:
-    """
-    A stored enum key or scoring entry: a member by identity, or an exact str.
-
-    An exact str naming a member becomes that member; any other exact str
-    is kept for Config(...) to reject. Anything else raises ConfigError
-    without running its code.
-    """
-    if _is_member(value, kind):
-        return value
-    if type(value) is str:
-        return {member.value: member for member in kind}.get(value, value)
-    raise ConfigError(f"cfg.{name} has a key or entry of type {_type_name(value)}")
-
-
-def _leaf_whole(name: str, value: object) -> int:
-    """A stored game length key or format points: a real int, not a bool, as a plain int."""
-    real = type(value)
-    if real is bool or not issubclass(real, int):
-        raise ConfigError(f"cfg.{name} must hold whole numbers, not {_type_name(value)}")
-    return int.__int__(cast(int, value))
-
-
-def _rebuilt_config(cfg: Config) -> Config:
-    """
-    A fresh Config built from cfg's stored field values (issue #122).
-
-    cfg passed _require_config, so its instance __dict__ is an exact dict
-    holding exactly its fields. object.__setattr__ can still rewrite a
-    field after __post_init__ checked it, so every field value goes through
-    Config(...) again: every check and the plain-value conversion (#107)
-    run on it. First every leaf becomes a plain value by its real type
-    alone (_leaf_value, _leaf_member, _leaf_whole), so no caller code runs
-    here or in Config(...). A mapping field must hold exactly a dict, or
-    exactly a _FrozenMapping whose _data slot holds exactly a dict, read
-    through the slot descriptor; its keys are enum members or exact strs
-    (game length keys real ints), and two keys that become one raise.
-    allowed_game_formats must be exactly a frozenset or set of real tuple
-    entries, read through tuple's own methods. Anything else raises
-    ConfigError. The result shares nothing with cfg.
-    """
-    held = vars(cfg)
-    values: dict[str, object] = {}
-    for f in fields(Config):
-        name = f.name
-        value = held[name]
-        if name in _CONFIG_MAPPING_FIELDS:
-            values[name] = _rebuilt_mapping(name, value)
-        elif name == "allowed_game_formats":
-            values[name] = _rebuilt_formats(value)
-        else:
-            values[name] = _leaf_value(name, value)
-    try:
-        return Config(**values)  # type: ignore[arg-type]
-    except TypeError as exc:
-        raise ConfigError(f"cfg has a value of the wrong type: {exc}") from exc
-
-
-def _rebuilt_mapping(name: str, value: object) -> dict[object, object]:
-    """A stored Config mapping field as a new dict of plain keys and values."""
-    if type(value) is _FrozenMapping:
-        try:
-            value = _FROZEN_DATA.__get__(value, _FrozenMapping)
-        except AttributeError:
-            raise ConfigError(f"cfg.{name} has no stored mapping") from None
-    if type(value) is not dict:
-        raise ConfigError(f"cfg.{name} must hold exactly a dict, not {_type_name(value)}")
-    kind = _CONFIG_ENUM_KEYS.get(name)
-    rebuilt: dict[object, object] = {}
-    # dict.items of an exact dict reads no key or value method.
-    for key, item in dict.items(cast("dict[object, object]", value)):
-        plain = _leaf_whole(name, key) if kind is None else _leaf_member(name, key, kind)
-        if plain in rebuilt:
-            raise ConfigError(f"cfg.{name} repeats a key")
-        rebuilt[plain] = _leaf_value(name, item)
-    return rebuilt
-
-
-def _rebuilt_formats(value: object) -> frozenset[tuple[object, int]]:
-    """The stored allowed_game_formats as a new frozenset of plain pairs."""
-    name = "allowed_game_formats"
-    if type(value) is not frozenset and type(value) is not set:
-        raise ConfigError(f"cfg.{name} must be exactly a frozenset or set, not {_type_name(value)}")
-    rebuilt: set[tuple[object, int]] = set()
-    problems: list[str] = []
-    # Iterating an exact set or frozenset calls no method of its entries.
-    # Every entry is checked, and the first problem in sorted order is
-    # raised, so the message does not depend on set order (issue #145).
-    for entry in cast("set[object]", value):
-        try:
-            rebuilt.add(_rebuilt_format(entry))
-        except ConfigError as exc:
-            problems.append(str(exc))
-    if problems:
-        raise ConfigError(min(problems))
-    return frozenset(rebuilt)
-
-
-def _rebuilt_format(entry: object) -> tuple[object, int]:
-    """One stored allowed_game_formats entry as a plain pair, by its real types alone."""
-    name = "allowed_game_formats"
-    if not (issubclass(type(entry), tuple) and tuple.__len__(cast(tuple[object], entry)) == 2):
-        raise ConfigError(f"cfg.{name} entries must be pairs, not {_type_name(entry)}")
-    pair = cast(tuple[object, object], entry)
-    scoring = _leaf_member(name, tuple.__getitem__(pair, 0), ScoringType)
-    points = _leaf_whole(name, tuple.__getitem__(pair, 1))
-    if type(scoring) is str:
-        raise ConfigError(f"cfg.{name} has an unknown scoring type")
-    return (scoring, points)
-
-
-def _config_or_default(cfg: object) -> Config:
-    """Config() for None, else cfg checked by _require_config."""
-    return Config() if cfg is None else _require_config(cfg)
 
 
 _E = TypeVar("_E", bound=Enum)

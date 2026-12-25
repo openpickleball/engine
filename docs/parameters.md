@@ -128,7 +128,7 @@ What it means for a pin from release 1.0.0 once a later release has carried v1 o
 | A snapshot | Does not load, with `SnapshotError`. This is so for a snapshot from any other release, under any `Config`, since its `engine_version` differs. A full replay rebuilds it. The carry-over does not change what that replay gives. |
 | A `v1.json` file from 1.0.0 | Does not load in the later release, with a `ConfigError` that says the fingerprint is an earlier one of the same set and names `Config.published("v1")`. It still loads in 1.0.0. |
 
-The engine keeps the earlier fingerprints in `_EARLIER_PARAMETER_FINGERPRINTS` in `src/open_engine/_config.py`. `tests/test_parameter_set_carry_over.py` checks the rule. From each packaged file it removes the added fields, step by step, and the rest must hash to each earlier fingerprint, back to the first one a release shipped. A set that no release has shipped yet has no earlier fingerprint.
+The engine keeps the earlier fingerprints in `_EARLIER_PARAMETER_FINGERPRINTS` in `src/open_engine/_parameter_sets.py`. `tests/test_parameter_set_carry_over.py` checks the rule. From each packaged file it removes the added fields, step by step, and the rest must hash to each earlier fingerprint, back to the first one a release shipped. A set that no release has shipped yet has no earlier fingerprint.
 
 ### Adding a `Config` field
 
@@ -150,7 +150,7 @@ The pull request that adds the field carries every published set over. It change
    - A type that no kind covers, such as `int | None`, needs a kind constant, with its name in `_FIELD_KINDS`, and a check. The rest depends on its values:
      - A number is also stored through `_plain_number` in `Config._check_scalar_fields`, before its check.
      - A value whose `to_dict()` form is not its own type needs a conversion in `Config.from_dict`, and a case in `norm()` if that has none for it.
-     - A value that is not `None`, a bool, a number, or a str needs a step in `_rebuilt_config`.
+     - A value that is not `None`, a bool, a number, or a str needs a step in `_rebuilt_config` in `src/open_engine/_config_rebuild.py`.
    - `_GAME_FORMATS` and `_LABEL` are for the fields that have them now. The code names those fields one by one, so another one would not be checked.
 2. In each `src/open_engine/params/v<N>.json`, add the field to `parameters` at its default, as `to_dict()` writes it. Keep the keys sorted. Change nothing else there yet.
 3. Get the new fingerprints. The first line is for `Config()`, and there is one more for each set:
@@ -159,14 +159,14 @@ The pull request that adds the field carries every published set over. It change
    python -c "import json, pathlib; from open_engine import Config; print('Config()', Config().parameter_fingerprint()); [print(p.stem, Config.from_dict({**json.loads(p.read_text())['parameters'], 'version': 'x', 'params_version': None}).parameter_fingerprint()) for p in sorted(pathlib.Path('src/open_engine/params').glob('*.json'))]"
    ```
 
-4. Write each set's new fingerprint in its file's `parameter_fingerprint` and in its pair in `_PUBLISHED_PARAMETER_SETS`.
+4. Write each set's new fingerprint in its file's `parameter_fingerprint` and in its pair in `_PUBLISHED_PARAMETER_SETS` in `src/open_engine/_parameter_sets.py`.
 5. For each set, check whether the last release shipped the old fingerprint:
 
    ```bash
-   git fetch --tags origin && git show "$(git describe --tags --abbrev=0 --match 'v*' origin/main):src/open_engine/_config.py" | grep '"<old>"'
+   git fetch --tags origin && git grep '"<old>"' "$(git describe --tags --abbrev=0 --match 'v*' origin/main)" -- ':/src/open_engine/*.py'
    ```
 
-   Go on only when the command shows no error.
+   It searches every module, since release 1.0.0 has the table in `_config.py`. Go on only when the command shows no error.
 
    - If it prints a line, a release shipped the old fingerprint. Add `("v<N>", "<old>", ("<field>",))` at the end of `_EARLIER_PARAMETER_FINGERPRINTS`. If `RELEASED` in `tests/test_parameter_set_carry_over.py` does not list the old fingerprint, add it at the end of the set's row.
    - If it prints nothing, no release shipped it. Add no entry. Add the field's name to the set's last entry, or do nothing more here when the set has no entry.

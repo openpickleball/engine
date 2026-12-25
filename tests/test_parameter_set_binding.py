@@ -79,7 +79,7 @@ def test_v1_still_loads() -> None:
 
 
 def test_the_published_table_matches_the_params_files() -> None:
-    from open_engine._config import _PUBLISHED_PARAMETER_SETS
+    from open_engine._parameter_sets import _PUBLISHED_PARAMETER_SETS
 
     files = {}
     for path in sorted((ROOT / "src" / "open_engine" / "params").glob("*.json")):
