@@ -45,7 +45,7 @@ The package is on PyPI. Install it with:
 pip install openpickleball-engine
 ```
 
-To reproduce a result, such as an evaluation, pin the exact version (`openpickleball-engine==1.0.0`). The package's outputs are not OPEN ratings.
+To reproduce a result, such as an evaluation, pin the exact version (`openpickleball-engine==1.1.0`). The package's outputs are not OPEN ratings.
 
 After 1.0.0, the GitHub releases that the release workflow creates come with signed provenance, which shows the commit and workflow each file was built from. [Verifying a release](https://github.com/openpickleball/engine/blob/main/docs/releasing.md#verifying-a-release) has the commands to check it.
 
