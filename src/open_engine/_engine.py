@@ -40,9 +40,11 @@ from ._math import (
     _missing_contacts,
     _reliability,
     _seen,
+    _share_from_ratings,
     _shrunk_rd,
     _variety_count,
     _verified_capped,
+    _win_probabilities,
     clone_player,
     expected_point_share,
     inflated_rd,
@@ -101,7 +103,7 @@ from ._validation import (
     _type_name,
 )
 from ._version import __version__
-from .winprob import _check_best_of, calibrate_win_probability, match_win_probability
+from .winprob import _check_best_of
 
 # ---------------------------------------------------------------------------
 # Rating engine
@@ -938,11 +940,7 @@ class RatingEngine:
             )
         ratings_a = [self._peek_state(pid, rating_format).rating for pid in team_a]
         ratings_b = [self._peek_state(pid, rating_format).rating for pid in team_b]
-        return expected_point_share(
-            math.fsum(ratings_a) / len(ratings_a),
-            math.fsum(ratings_b) / len(ratings_b),
-            self.cfg.scale_by_scoring[scoring],
-        )
+        return _share_from_ratings(ratings_a, ratings_b, scoring, self.cfg)
 
     def predict_win_probability(
         self,
@@ -971,16 +969,18 @@ class RatingEngine:
             InvalidMatchError: the teams or rating_format, as predict_point_share
                 checks them.
             EvaluationError: best_of is not exactly an int that is positive and
-                odd.
+                odd (checked before the teams), or, after every other check,
+                win_by is not 1 or 2 or the chance is too large to compute for
+                the format or best_of.
         """
         GameFormat.validate(game_format)
         # Before any prediction work (issue #119).
         _check_best_of(best_of)
         share = self.predict_point_share(team_a, team_b, rating_format, game_format.scoring)
-        raw = match_win_probability(share, game_format, best_of)
-        return calibrate_win_probability(
-            raw, self.cfg.win_calibration_by_scoring[game_format.scoring]
+        _, calibrated = _win_probabilities(
+            share, game_format, best_of, self.cfg, nan_if_unmodeled=False
         )
+        return calibrated
 
     def _validate_teams(
         self, team_a: Sequence[str], team_b: Sequence[str], rating_format: RatingFormat

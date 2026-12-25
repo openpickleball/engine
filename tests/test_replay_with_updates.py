@@ -40,6 +40,7 @@ from open_engine import (
     ScoringType,
     UnknownPlayerError,
     ledger_order,
+    prequential_predictions,
     replay,
     replay_with_updates,
 )
@@ -364,13 +365,28 @@ def test_a_very_large_cap_has_a_chance() -> None:
     assert update.win_probability_a == pytest.approx(0.5)
 
 
-def test_another_error_from_the_chance_is_not_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
+CHANCE_CALLERS: dict[str, Callable[[], object]] = {
+    "engine": lambda: RatingEngine().predict_win_probability(
+        ("syn-a", "syn-b"), ("syn-c", "syn-d"), D, GameFormat()
+    ),
+    "replay": lambda: replay_with_updates([_doubles("syn-1", 0)], as_of=AS_OF),
+    "evaluation": lambda: prequential_predictions([_doubles("syn-1", 0)], burn_in_matches=0),
+}
+
+
+@pytest.mark.parametrize("caller", CHANCE_CALLERS)
+def test_another_error_from_the_chance_is_not_hidden(
+    caller: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Each caller gets as far as a chance.
+    assert CHANCE_CALLERS[caller]()
+
     def broken(p: float, a: float) -> float:
         raise EvaluationError("broken calibration")
 
-    monkeypatch.setattr("open_engine._replay.calibrate_win_probability", broken)
+    monkeypatch.setattr("open_engine._math.calibrate_win_probability", broken)
     with pytest.raises(EvaluationError, match="broken calibration"):
-        replay_with_updates([_doubles("syn-1", 0)], as_of=AS_OF)
+        CHANCE_CALLERS[caller]()
 
 
 # -- a voided match ------------------------------------------------------------

@@ -8,14 +8,15 @@ provisional (see "Status" in docs/behavior.md).
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date
 
 from ._config import Config, _require_config
 from ._errors import EvaluationError, InvalidMatchError, ReferenceDateError
 from ._model import AssumedMatch, Match, Player, RatingState
-from ._types import MatchType
+from ._types import GameFormat, MatchType, ScoringType
 from ._validation import _days_before, _is_plain_date, _is_plain_str, _number_broken, _type_name
+from .winprob import calibrate_win_probability, match_win_probability
 
 # ---------------------------------------------------------------------------
 # Math helpers
@@ -121,6 +122,37 @@ def expected_point_share(team_a_rating: float, team_b_rating: float, scale: floa
         raise EvaluationError("the rating difference is too large to compute a share") from None
     exponent = max(-_SHARE_EXPONENT_LIMIT, min(_SHARE_EXPONENT_LIMIT, exponent))
     return 1.0 / (1.0 + float(10.0**exponent))
+
+
+def _share_from_ratings(
+    ratings_a: Sequence[float], ratings_b: Sequence[float], scoring: ScoringType, cfg: Config
+) -> float:
+    """expected_point_share from each player's rating: a team's rating is the mean of its own."""
+    return expected_point_share(
+        math.fsum(ratings_a) / len(ratings_a),
+        math.fsum(ratings_b) / len(ratings_b),
+        cfg.scale_by_scoring[scoring],
+    )
+
+
+def _win_probabilities(
+    share: float, game_format: GameFormat, best_of: int, cfg: Config, *, nan_if_unmodeled: bool
+) -> tuple[float, float]:
+    """
+    Team A's raw and calibrated chance to win the match, from its expected point share.
+
+    For a valid format and best_of and a finite share, match_win_probability
+    raises EvaluationError only for a win_by it does not model or a chance
+    too large to compute. With nan_if_unmodeled, both chances are then NaN.
+    Only that call may give NaN: any other error is raised.
+    """
+    try:
+        raw = match_win_probability(share, game_format, best_of)
+    except EvaluationError:
+        if not nan_if_unmodeled:
+            raise
+        return math.nan, math.nan
+    return raw, calibrate_win_probability(raw, cfg.win_calibration_by_scoring[game_format.scoring])
 
 
 def inflated_rd(state: RatingState, on: date, cfg: Config) -> float:

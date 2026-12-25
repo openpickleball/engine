@@ -880,11 +880,6 @@ def _baseline_date(player: Player | None, fmt: RatingFormat, cfg: Config) -> dat
     return None if base is None else base.initial_source_date
 
 
-def _has_dated_baseline(player: Player | None, fmt: RatingFormat, cfg: Config) -> bool:
-    """True when a fmt match would freeze this player for a date on or before an import."""
-    return _baseline_date(player, fmt, cfg) is not None
-
-
 def _names_category_match(named: Sequence[str], players: Mapping[str, Player]) -> bool:
     """
     True when named could be the players of a counted category match.
@@ -988,7 +983,7 @@ def _snap_seed_sensitive_rejections(
     reserved one is never an entry. With no gap rule for the format, only
     BEFORE_IMPORTED_BASELINE can add an entry, which needs every player
     frozen, and the seed methods refuse to replace those states, so each
-    named player still has a dated baseline there (_has_dated_baseline).
+    named player still has a dated baseline there (_baseline_date).
     ledger_player_ids is that set in a resumable snapshot, else None: a
     replay names only players in rows it considered.
     """
@@ -1024,7 +1019,7 @@ def _snap_seed_sensitive_rejections(
         )
         if gap is None:
             for pid in named:
-                if not _has_dated_baseline(players.get(pid), fmt, cfg):
+                if _baseline_date(players.get(pid), fmt, cfg) is None:
                     raise SnapshotError(
                         f"{path}.players names {pid!r}, which has no dated {fmt.value} "
                         f"baseline; with no gap rule for {fmt.value}, only "

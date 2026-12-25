@@ -380,9 +380,9 @@ mean_predicted = mean(chance)        win_rate = mean(won)        won = 1 or 0
 
 The chance is not rounded before it is grouped, and the means are not rounded. A pair with no modeled chance (None or NaN) is skipped, and only groups with at least one pair are listed.
 
-**Scale fit** (`fit_scale`, `_scale_search`). For one scoring type, the scale that minimizes the unrounded prequential MSE on `[low, high]`. Each trial scale reruns the whole prequential pass, since the ratings depend on the scale. The search evaluates a grid of 15 points (14 intervals), then a golden-section search within one grid step of the best point until the bracket is no wider than `tolerance`, or stops shrinking at float spacing. The result is the bracket midpoint rounded to 3 places. Trial scales that round to the same 6 places share one result.
+**Scale fit** (`fit_scale`, `_search`). For one scoring type, the scale that minimizes the unrounded prequential MSE on `[low, high]`. Each trial scale reruns the whole prequential pass, since the ratings depend on the scale. The search evaluates a grid of 15 points (14 intervals), then a golden-section search within one grid step of the best point until the bracket is no wider than `tolerance`, or stops shrinking at float spacing. The result is the bracket midpoint rounded to 3 places. Trial scales that round to the same 6 places share one result.
 
-**Win calibration fit** (`fit_win_calibration`). For one scoring type, the exponent `a` that minimizes the Brier score over predictions that have a modeled win probability (one that is not NaN):
+**Win calibration fit** (`fit_win_calibration`, `_search`). For one scoring type, the exponent `a` that minimizes the Brier score over predictions that have a modeled win probability (one that is not NaN):
 
 ```
 brier(a) = mean((calibrated(P_match, a) - won)**2)        won = 1 or 0

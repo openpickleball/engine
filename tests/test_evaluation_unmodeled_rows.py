@@ -1,4 +1,5 @@
-"""One row never aborts evaluation or the calibration fits (issue #221).
+"""A row with no win probability does not abort evaluation or the calibration fits
+(issue #221).
 
 A row that record rejects costs no win probability work, and a counted match
 whose win probability is too large to compute keeps its point share. All ids
@@ -180,7 +181,7 @@ def test_rejected_row_costs_no_win_probability_work(
             0.5 if game_format.points_to == 3000 else match_win_probability(p, game_format, best_of)
         )
 
-    monkeypatch.setattr("open_engine._evaluation.match_win_probability", spy)
+    monkeypatch.setattr("open_engine._math.match_win_probability", spy)
     base_result = function(case.ledger, case.seeds, cfg=case.cfg, mode=mode)
     base_calls = calls.copy()
     calls.clear()
