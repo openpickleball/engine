@@ -477,10 +477,11 @@ Raises ReferenceDateError when as_of is None and the engine was never replayed, 
 ### `PlayerSummary` fields
 
 - reliability is always OPEN-earned, after each cap that applies (see [Reliability caps](#reliability-caps)).
-- imported_reliability is the imported external reliability, rounded to 1 place, while it is carried, otherwise None. It is shown separately and never replaces or converts into reliability. It is carried when all of these hold at the reference date (player_summary's as_of, else the later of the engine's calculated_as_of and the player's last_played):
-  - It was captured on or before that date, and at most Config.import_reliability_max_age_days (365 by default) before it.
-  - The state has fewer than Config.import_reliability_carry_matches (10 by default) matches played in the format.
-  - It is higher than the earned value before the verified match cap (see [Reliability caps](#reliability-caps)), both as displayed (rounded to 1 place).
+- imported_reliability is the imported external reliability, rounded to 1 place, while it is carried, otherwise None. It is shown separately and never replaces or converts into reliability. It is carried when all of these hold:
+  - The state in this format holds an imported reliability (initial_source_reliability) and its capture date (initial_source_date). A category state derived from overall doubles holds no imported reliability.
+  - It was captured on or before the reference date (player_summary's as_of, else the later of the engine's calculated_as_of and the player's last_played), and at most Config.import_reliability_max_age_days (365 by default) before it.
+  - The state's stored matches_played, whatever the reference date, is less than Config.import_reliability_carry_matches (10 by default).
+  - It is higher than the earned value at the reference date before the verified match cap (see [Reliability caps](#reliability-caps)), both as displayed (rounded to 1 place). Any connectivity cap that applies is already in that earned value.
 - connectivity is always reported (see [`NetworkConnectivity` fields](#networkconnectivity-fields)).
 - established says whether the player meets the rule in [Established](#established). It is a label only and changes no rating.
 - live_updates_since_recalculation counts the live updates since the last replay that are in the state's rating: the state's own live_updates_since_replay plus its inherited_live_updates, which for a category state derived from overall doubles is the parent's live count when the state was derived. It is 0 right after a replay.
