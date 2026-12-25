@@ -17,9 +17,10 @@ Measured at 926dfb2: 21,694 words, 588 lines. Every paragraph, list item, and ta
 ## Files that change
 
 - `docs/behavior.md`.
+- `docs/model.md`: one table row, `last_played` (correction 6).
 - `CHANGELOG.md`: two entries, one for the `==` correction and one for corrections 4 and 5.
 
-Not changed: the docstrings in `_model.py` and `_engine.py`. They state one short part of the rule for a reader of that call and name the section that holds the rest. `docs/model.md` agrees with the code and with the new text. `CLAUDE.md` stays true.
+Not changed: the docstrings in `_model.py` and `_engine.py`. They state one short part of the rule for a reader of that call and name the section that holds the rest. The rest of `docs/model.md` agrees with the code and with the new text. `CLAUDE.md` stays true.
 
 ## Order of work
 
