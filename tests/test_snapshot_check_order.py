@@ -11,8 +11,9 @@ edits did nothing.
 
 Some neighbors have no pair:
 
-- A value of the wrong type or shape ends the read of that value. An entry that
-  is not an object has no keys to check, for example, so nothing fails both.
+- A value of the wrong type or shape ends the read of that value, so nothing
+  fails that check and a check of what the value holds. An entry that is not an
+  object has no keys, and players that are not a list have no blank id.
 - A self-reported log date after calculated_as_of needs a named player whose own
   state has a date at least as late, and that state fails first. So the log
   check is never the one reported, and a test of its own shows that.
@@ -282,6 +283,9 @@ BREAKS: dict[str, Break] = {
         lambda snap: snap["seed_sensitive_rejections"].update({first_key(snap): []}),
         f"{FIRST} must be an object",
     ),
+    "key not a str": Break(
+        in_entry(lambda entry: entry.update({5: 1})), f"{FIRST} has a key that is not a str: int"
+    ),
     "missing key": Break(
         in_entry(lambda entry: entry.pop("players")), f"{FIRST}: missing key 'players'"
     ),
@@ -290,6 +294,7 @@ BREAKS: dict[str, Break] = {
         set_entry(rating_format="triples"),
         f"{FIRST}.rating_format must be a RatingFormat value",
     ),
+    "players not a list": Break(set_entry(players="ann"), f"{FIRST}.players must be a list"),
     "blank player": Break(name_player(0, " "), f"{FIRST}.players[0] must be a non-blank str"),
     "player count": Break(
         in_entry(lambda entry: entry["players"].pop()), f"{FIRST}.players must name 4 players"
@@ -361,8 +366,10 @@ PAIRS: list[tuple[str, str]] = [
     ("counted", "undigested"),
     # _snap_seed_sensitive_rejections and _check_rejection_key
     ("blank key", "entry not an object"),
+    ("key not a str", "missing key"),
     ("missing key", "unknown key"),
     ("unknown key", "rating_format"),
+    ("rating_format", "players not a list"),
     ("rating_format", "blank player"),
     ("blank player", "player count"),
     ("player count", "player order"),

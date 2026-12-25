@@ -22,6 +22,7 @@ Also:
 
 - `tests/test_refactor_parity_143.py`: 5,333 lines, 645 tests, about 6.5 s in one process. The suite: 8,406 tests, 13.8 s with 20 workers, 85 s in one process.
 - 150 mutants of `_check_resumable`, `_check_resumable_dates`, `_check_rejection_key`, `_snap_seed_sensitive_rejections`, `_names_category_match`, and `_baseline_date`, plus one unchanged control. 118 change one condition, call, or loop. 32 swap the order of two checks, two of them in `_read_snapshot` and one in `_snap_object`, whose order the table also pins. The whole suite ran on each, with `PYTHONHASHSEED=0`.
+- Two swaps were added to the set after review: `rating_format` with `players` that is not a list, and a key that is not a str with a missing key. The set is then 152 mutants and one control, 34 of them swaps. The counts below are of the first 150. The pull request gives the before and after results of these two.
 - The suite catches 125 of the 150. 19 of them are caught by the snapshot table alone: 16 swaps, both `opponents` entries of the two date passes, and the opponents test of `_names_category_match`.
 - 25 are caught by nothing. Eight cannot change an outcome, or another check rejects the same input:
   - the self-reported log date after `calculated_as_of`: `_check_log_players` needs a named player whose own state has a date at least as late, and that state fails first;
@@ -83,20 +84,22 @@ A self-reported log date has no pair: a log date after `calculated_as_of` loads 
 `_snap_seed_sensitive_rejections` and `_check_rejection_key`:
 
 1. a blank key, then an entry that is not an object (one entry)
-2. a missing key, then an unknown key
-3. an unknown key, then `rating_format`
-4. `rating_format`, then a blank player id
-5. a blank player id, then the player count
-6. the player count, then the player order
-7. the player order, then a key in neither id set
-8. processed key: the format, then `category_feeds_parent`
-9. processed key: `category_feeds_parent`, then a player not in `players`
-10. processed key: a player not in `players`, then no matching category state
-11. a key fault, then a player with no dated baseline
-12. no dated baseline, then a player not in `ledger_player_ids`
-13. an earlier entry's `ledger_player_ids` fault, then a later entry's fault
+2. a key that is not a str, then a missing key
+3. a missing key, then an unknown key
+4. an unknown key, then `rating_format`
+5. `rating_format`, then `players` that is not a list
+6. `rating_format`, then a blank player id
+7. a blank player id, then the player count
+8. the player count, then the player order
+9. the player order, then a key in neither id set
+10. processed key: the format, then `category_feeds_parent`
+11. processed key: `category_feeds_parent`, then a player not in `players`
+12. processed key: a player not in `players`, then no matching category state
+13. a key fault, then a player with no dated baseline
+14. no dated baseline, then a player not in `ledger_player_ids`
+15. an earlier entry's `ledger_player_ids` fault, then a later entry's fault
 
-A first check that ends the read, such as "not an object", has no pair with the next one, since no input fails both. The docstring says so. A reserved key that is a possible duplicate is in a branch of its own, so it gets a pair with the check after it (`ledger_player_ids`, under a config whose partner gap rule turns off the baseline check).
+A check that ends the read of a value has no pair with a check of what that value holds, since no input fails both: an entry that is "not an object" has no keys, and `players` that is "not a list" has no blank id. So `rating_format` gets a pair with each of the two `players` checks. The docstring says so. A reserved key that is a possible duplicate is in a branch of its own, so it gets a pair with the check after it (`ledger_player_ids`, under a config whose partner gap rule turns off the baseline check).
 
 Two breaks need their own config: a processed key without `category_feeds_parent`, and a reserved key that is a possible duplicate. Their pairs run under that config. In the pairs with the first one, the other break is shown to fail alone under the default config, since without the feed every processed doubles key fails that check first.
 
@@ -133,6 +136,6 @@ The files in Design, and this plan. `CLAUDE.md`, `docs/parameters.md`, and the o
 ## Proof
 
 - The gate, on Python 3.11, 3.12, and 3.13.
-- The same 150 mutants, whole suite on each. All 125 caught before must still be caught, and the 17 that can be covered must be caught too.
+- The same 150 mutants and the two added after review, whole suite on each. All 125 of the 150 caught before must still be caught, and the 17 that can be covered must be caught too.
 - The comparison of the moved values.
 - Test counts and run times before and after.
