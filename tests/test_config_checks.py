@@ -27,56 +27,25 @@ LIMIT = 2.0**511
 MAX_DAYS = (date.max - date.min).days
 HUGE_INT = 10**5000
 
-NUMBER_FIELDS = (
-    "min_rating",
-    "max_rating",
-    "default_rating",
-    "k_min",
-    "k_max",
-    "rd_min",
-    "rd_max",
-    "new_player_rd",
-    "external_seed_rd",
-    "category_seed_rd",
-    "rd_shrink_per_match",
-    "rd_growth_per_day",
-    "win_weight",
-    "game_count_bonus",
-    "max_information_multiplier",
-    "self_reported_repeat_factor",
-    "established_reliability_threshold",
-)
-WHOLE_FIELDS = (
-    "replay_interval_days",
-    "diversity_window_days",
-    "diversity_target",
-    "self_reported_repeat_window_days",
-    "self_reported_max_repeats",
-    "import_reliability_carry_matches",
-    "import_reliability_max_age_days",
-    "established_min_verified_matches",
-    "connectivity_min_shared_contacts",
-    "connectivity_min_contact_days",
-    "connectivity_min_outside_players",
-)
-OPTIONAL_NUMBER_FIELDS = (
-    "connectivity_reliability_cap",
-    "max_singles_rating_gap",
-    "max_doubles_partner_gap",
-)
-BOOL_FIELDS = (
-    "self_reported_requires_both_teams",
-    "reject_content_duplicates",
-    "category_feeds_parent",
-)
-STR_FIELDS = ("version",)
-OPTIONAL_STR_FIELDS = ("params_version",)
-OTHER_FIELDS = (
-    "scale_by_scoring",
-    "win_calibration_by_scoring",
-    "match_weights",
-    "game_length_weights",
-    "allowed_game_formats",
+
+def _annotated(*annotations: str) -> tuple[str, ...]:
+    """The Config fields with one of these annotations, in field order."""
+    return tuple(f.name for f in fields(Config) if f.type in annotations)
+
+
+# Read from the annotations, not from the engine's tables of field kinds, so
+# they check those tables independently.
+NUMBER_FIELDS = _annotated("float")
+WHOLE_FIELDS = _annotated("int")
+OPTIONAL_NUMBER_FIELDS = _annotated("float | None")
+BOOL_FIELDS = _annotated("bool")
+STR_FIELDS = _annotated("str")
+OPTIONAL_STR_FIELDS = _annotated("str | None")
+OTHER_FIELDS = _annotated(
+    "Mapping[ScoringType, float]",
+    "Mapping[MatchType, float]",
+    "Mapping[int, float]",
+    "frozenset[tuple[ScoringType, int]]",
 )
 
 # Fields whose type failure keeps the message an earlier release already used.
@@ -295,11 +264,11 @@ RANGE_CASES = [
     ),
 ]
 
-DAY_FIELDS = (
-    "replay_interval_days",
-    "diversity_window_days",
-    "self_reported_repeat_window_days",
-    "import_reliability_max_age_days",
+# connectivity_min_contact_days counts contact dates and has no day limit.
+DAY_FIELDS = tuple(
+    name
+    for name in WHOLE_FIELDS
+    if name.endswith("_days") and name != "connectivity_min_contact_days"
 )
 
 RANGE_CASES += [
