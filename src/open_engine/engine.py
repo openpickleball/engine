@@ -17,18 +17,18 @@ inactivity-based uncertainty, rolling partner/opponent diversity, scale
 calibration, and deterministic historical replay.
 
 The code lives in private modules, in import order: _validation (type and
-number predicates), _types (the enums and game formats), _config (Config),
-_model (Match, Player, the rating state, and the result records), _ledger
-(ledger order and the match ledger), _math (the rating math and reliability),
-_connectivity (network connectivity), _seeds (seed validation), _snapshot (the
-snapshot schema), _engine (RatingEngine, which records matches and takes and
-loads snapshots), _replay (replay, replay with per-match updates, and resume
-from a snapshot), and _evaluation (prequential_predictions, evaluate,
-group_win_predictions, fit_scale, and fit_win_calibration). This module
-re-exports their public names, so `from open_engine.engine import X`
-keeps working. Import a private name from the module that defines it. The
-one exception is _FrozenMapping, re-exported because pickles made between
-its addition and issue #133 name it here.
+number predicates), _types (the enums and game formats), _parameter_sets (the
+published parameter sets), _config (Config), _model (Match, Player, the rating
+state, and the result records), _ledger (ledger order and the match ledger),
+_math (the rating math and reliability), _connectivity (network connectivity),
+_seeds (seed validation), _snapshot (the snapshot schema), _engine
+(RatingEngine, which records matches and takes and loads snapshots), _replay
+(replay, replay with per-match updates, and resume from a snapshot), and
+_evaluation (prequential_predictions, evaluate, group_win_predictions,
+fit_scale, and fit_win_calibration). This module re-exports their public names,
+so `from open_engine.engine import X` keeps working. Import a private name from
+the module that defines it. The one exception is _FrozenMapping, re-exported
+because pickles made between its addition and issue #133 name it here.
 
 docs/model.md states the rating model: each equation the engine uses, with the
 function it comes from. docs/behavior.md holds the published behavior notes

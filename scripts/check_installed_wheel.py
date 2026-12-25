@@ -31,7 +31,7 @@ def problems(checkout: Path) -> list[str]:
     """Return problem descriptions for the open_engine that imports, empty when clean."""
     import open_engine
     from open_engine import Config, OpenEngineError
-    from open_engine._config import _PUBLISHED_PARAMETER_SETS
+    from open_engine._parameter_sets import _PUBLISHED_PARAMETER_SETS
 
     found: list[str] = []
     location = Path(open_engine.__file__).resolve()

@@ -38,6 +38,7 @@ PACKAGE_FILES: frozenset[str] = frozenset(
         "_ledger.py",
         "_math.py",
         "_model.py",
+        "_parameter_sets.py",
         "_replay.py",
         "_seeds.py",
         "_snapshot.py",

@@ -18,6 +18,7 @@ ORDER = (
     "_validation",
     "_types",
     "winprob",
+    "_parameter_sets",
     "_config",
     "_model",
     "_ledger",

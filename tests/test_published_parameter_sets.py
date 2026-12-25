@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-import open_engine._config as config_module
+import open_engine._parameter_sets as sets_module
 from open_engine import Config, ConfigError, __version__
-from open_engine._config import _PUBLISHED_PARAMETER_SETS
+from open_engine._parameter_sets import _PUBLISHED_PARAMETER_SETS
 
 PARAMS_DIR = Path(__file__).resolve().parents[1] / "src" / "open_engine" / "params"
 V1_FINGERPRINT = "f9149f3c38a01efc"
@@ -82,7 +82,7 @@ def test_a_published_label_with_no_packaged_file_raises_config_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        config_module,
+        sets_module,
         "_PUBLISHED_PARAMETER_SETS",
         (*_PUBLISHED_PARAMETER_SETS, ("v999", "0123456789abcdef")),
     )
@@ -94,7 +94,7 @@ def test_a_published_label_with_no_packaged_file_raises_config_error(
 def test_a_packaged_file_that_is_not_json_raises_config_error(
     text: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(config_module, "_packaged_parameter_set_text", lambda label: text)
+    monkeypatch.setattr(sets_module, "_packaged_parameter_set_text", lambda label: text)
     with pytest.raises(ConfigError, match="Parameter set v1 could not be read"):
         Config.published("v1")
 
@@ -104,8 +104,6 @@ def test_a_packaged_file_goes_through_the_loader_checks(
 ) -> None:
     data = json.loads((PARAMS_DIR / "v1.json").read_text(encoding="utf-8"))
     data["parameter_fingerprint"] = "0" * 16
-    monkeypatch.setattr(
-        config_module, "_packaged_parameter_set_text", lambda label: json.dumps(data)
-    )
+    monkeypatch.setattr(sets_module, "_packaged_parameter_set_text", lambda label: json.dumps(data))
     with pytest.raises(ConfigError, match="differs from the published"):
         Config.published("v1")

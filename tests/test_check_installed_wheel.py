@@ -9,7 +9,7 @@ from types import ModuleType
 import pytest
 
 import open_engine
-import open_engine._config as config_module
+import open_engine._parameter_sets as sets_module
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "check_installed_wheel.py"
 
@@ -44,7 +44,7 @@ def test_a_missing_packaged_file_fails(
     def missing(label: str) -> str:
         raise FileNotFoundError(label)
 
-    monkeypatch.setattr(config_module, "_packaged_parameter_set_text", missing)
+    monkeypatch.setattr(sets_module, "_packaged_parameter_set_text", missing)
     found = check_installed_wheel.problems(tmp_path)
     assert len(found) == 1
     assert found[0].startswith("published('v1') failed: Parameter set v1 could not be read")
@@ -61,7 +61,7 @@ def test_a_wrong_v1_fingerprint_fails(
 def test_a_missing_v1_label_fails(
     check_installed_wheel: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(config_module, "_PUBLISHED_PARAMETER_SETS", ())
+    monkeypatch.setattr(sets_module, "_PUBLISHED_PARAMETER_SETS", ())
     found = check_installed_wheel.problems(tmp_path)
     assert found[0] == "published_sets() does not list v1: ()"
     assert found[1].startswith("published('v1') failed:")

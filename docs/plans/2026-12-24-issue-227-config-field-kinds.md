@@ -62,6 +62,8 @@ No changelog entry: nothing visible changes.
 
 The public class methods, their signatures, and their docstrings stay on `Config`.
 
+One message can differ, for a caller's subclass of `Config` that overrides `published_sets()`. On `main`, `published()` lists the labels that method returns when it rejects a label. Now the message always names the labels in the engine's own table. The label is checked where the file is read, so that only a label from the table can name a file, and that function does not know the class. Which labels load does not change.
+
 ### Files that change
 
 - `src/open_engine/_config.py`, `_parameter_sets.py` (new), `_config_rebuild.py` (new), the four modules that import from it, and the module list in the docstring of `engine.py`.

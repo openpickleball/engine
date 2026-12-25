@@ -22,6 +22,7 @@ PACKAGE = [
     "open_engine/_ledger.py",
     "open_engine/_math.py",
     "open_engine/_model.py",
+    "open_engine/_parameter_sets.py",
     "open_engine/_replay.py",
     "open_engine/_seeds.py",
     "open_engine/_snapshot.py",

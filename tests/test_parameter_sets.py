@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-import open_engine._config as config_module
+import open_engine._parameter_sets as sets_module
 from open_engine import (
     Config,
     ConfigError,
@@ -145,7 +145,7 @@ def test_v1_parameters_equal_the_loaded_to_dict() -> None:
 
 def _without_added_fields(payload: dict[str, object]) -> dict[str, object]:
     """payload without the fields added since v1 was published, which the old scheme never had."""
-    added = {n for _, _, names in config_module._EARLIER_PARAMETER_FINGERPRINTS for n in names}
+    added = {n for _, _, names in sets_module._EARLIER_PARAMETER_FINGERPRINTS for n in names}
     return {name: value for name, value in payload.items() if name not in added}
 
 
@@ -412,7 +412,7 @@ def test_the_register_check_needs_the_exact_heading_and_line(
 
 
 def test_the_published_table_repeats_no_label() -> None:
-    from open_engine._config import _PUBLISHED_PARAMETER_SETS
+    from open_engine._parameter_sets import _PUBLISHED_PARAMETER_SETS
 
     assert len(_PUBLISHED_PARAMETER_SETS) == len(dict(_PUBLISHED_PARAMETER_SETS))
 
