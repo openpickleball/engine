@@ -18,7 +18,7 @@ The baseline is 2f483be (see the comment on the issue). No later merge changed a
 
 **One search.** `_scale_search` becomes `_search(loss, low, high, tolerance)` in `_evaluation.py`, where `loss` takes a number and gives its loss. `fit_scale` passes `lambda scale: run(scale)[1]` and `fit_win_calibration` passes `brier`. The body stays as it is, so the order of the calls and every float operation stay too. The copy in `fit_win_calibration` goes away.
 
-**One win probability.** Two private functions in `_math.py`, which already sits below every caller and above `winprob.py` in the import order:
+**One win probability.** Two private functions in `_math.py`, which every caller already imports and which may import `winprob.py`:
 
 - `_share_from_ratings(ratings_a, ratings_b, scoring, cfg)`: `expected_point_share` of the two team means. `RatingEngine.predict_point_share` and `_replay._win_probability` call it.
 - `_win_probabilities(share, game_format, best_of, cfg, *, nan_if_unmodeled)`: the raw and the calibrated chance. `RatingEngine.predict_win_probability`, `_replay._win_probability`, and `_evaluation._prediction` call it.
@@ -66,7 +66,7 @@ New tests, synthetic ids only:
 - The limit: a player seeded from an import, under `Config(established_min_verified_matches=1000)`, has both counts at 1000. Under 1001 both are None. This pins the limit from both sides without a slow RD setup.
 - No game format: under `Config(allowed_game_formats=frozenset(), game_length_weights={15: 1.0}, established_min_verified_matches=0)`, a player imported with reliability 95.0 shows 32.6. With a target of 33.6 both counts are None.
 
-- Hidden errors: with a `calibrate_win_probability` that raises `EvaluationError`, `RatingEngine.predict_win_probability`, `replay_with_updates`, and `prequential_predictions` each raise that error. With the `try` widened to cover the calibration, the replay and evaluation cases must fail. The engine case fails when the shared function gives NaN in place of raising.
+- Hidden errors: with a `calibrate_win_probability` that raises `EvaluationError`, `RatingEngine.predict_win_probability`, `replay_with_updates`, and `prequential_predictions` each raise that error. With the `try` widened to cover the calibration, the replay and evaluation cases must fail. The engine case fails when, on top of that, the function ignores `nan_if_unmodeled`. Ignoring the flag alone fails `test_a_chance_the_engine_cannot_give_is_none`, which expects the engine method to raise.
 
 Each mutation is run against the new tests, and its failing result is recorded in the pull request.
 
