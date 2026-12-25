@@ -310,7 +310,8 @@ def _validate_seed(player: Player, cfg: Config) -> None:
     for fmt in sorted(player.ratings):
         state = player.ratings[fmt]
         # Exactly RatingState: a subclass can return different values on
-        # later reads, and _clone_state would keep the subclass.
+        # later reads, so a check could see one value and _clone_state
+        # copy another.
         if type(state) is not RatingState:
             raise InvalidSeedError(
                 f"Seed for {player.id} in {fmt}: rating state must be a RatingState"

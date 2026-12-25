@@ -18,7 +18,7 @@ from enum import Enum
 from types import NoneType
 
 from ._errors import LedgerConflictError
-from ._model import _UTC_MIN, Match, _require_plain_match, _utc_instant, _validate_match
+from ._model import _UTC_MIN, Match, _checked_copy, _require_plain_match, _utc_instant
 from ._types import GameFormat, MatchStatus, MatchType, RatingFormat, ScoringType
 
 
@@ -51,6 +51,15 @@ def ledger_order(match: Match) -> tuple[date, int, datetime, int, str]:
     """
     _require_plain_match(match)
     Match._validate_field_types(match)
+    return _order_key(match)
+
+
+def _order_key(match: Match) -> tuple[date, int, datetime, int, str]:
+    """
+    ledger_order without its checks, for a row that already passed them.
+
+    Only ledger_order and _ledger call it, each after checking the row.
+    """
     if match.played_at is None:
         return (match.played_on, 0, _UTC_MIN, match.sequence, match.match_id)
     return (match.played_on, 1, _utc_instant(match.played_at), match.sequence, match.match_id)
@@ -67,18 +76,30 @@ def _ledger(matches: Iterable[Match]) -> list[Match]:
     _canonical). Any other repeat raises
     LedgerConflictError naming every conflicting id, so the result never
     depends on input order.
+
+    _ledger checks and returns its own copy of each row, so the rows used
+    later are the rows it checked. This is the one check of each row:
+    RatingEngine._record and the sort here rely on it and do not check
+    again. Only a match_id that repeats needs its rows' _canonical forms.
     """
-    by_id: dict[str, tuple[Match, tuple[object, ...]]] = {}
+    by_id: dict[str, Match] = {}
+    # The kept row's form for each repeated id, built once however many
+    # rows repeat it.
+    kept_forms: dict[str, tuple[object, ...]] = {}
     conflicts: set[str] = set()
-    for match in matches:
-        _validate_match(match)
-        key = _canonical(match)
-        _, kept_key = by_id.setdefault(match.match_id, (match, key))
-        if kept_key != key:
-            conflicts.add(match.match_id)
+    for row in matches:
+        match = _checked_copy(row)
+        match_id = match.match_id
+        kept = by_id.setdefault(match_id, match)
+        if kept is match:
+            continue
+        if match_id not in kept_forms:
+            kept_forms[match_id] = _canonical(kept)
+        if kept_forms[match_id] != _canonical(match):
+            conflicts.add(match_id)
     if conflicts:
         raise LedgerConflictError(conflicts)
-    return sorted((match for match, _ in by_id.values()), key=ledger_order)
+    return sorted(by_id.values(), key=_order_key)
 
 
 def _canonical(match: Match) -> tuple[object, ...]:
@@ -195,6 +216,15 @@ def _json_form(value: object) -> object:
     their JSON text, so the form never depends on set order or the hash
     seed.
     """
+    # The most common types first, for speed, with the same tag and form as
+    # the branches below. They are exact types compared by identity, so a
+    # subclass goes on to those branches.
+    if type(value) is str:
+        return [_DIGEST_TAGS[str], value]
+    if type(value) is int:
+        return [_DIGEST_TAGS[int], hex(value)]
+    if type(value) is tuple:
+        return [_DIGEST_TAGS[tuple], [_json_form(item) for item in value]]
     tag = _digest_tag(type(value))
     if tag is None:
         # A validated match never reaches this: every type it can hold is
