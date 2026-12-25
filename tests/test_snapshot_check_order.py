@@ -4,16 +4,15 @@ The order of from_snapshot's resumable, seed-sensitive rejection, and key checks
 Issue #143 split _check_resumable and _snap_seed_sensitive_rejections into
 helpers with no behavior change, and these tests keep their checks in the same
 order. A Break edits a good snapshot so that one check fails, and holds a part
-of that check's message. Each break is tested alone, so a pair cannot pass
-because one of its edits did nothing.
+of that check's message. Each break is tested alone under every config where it
+fails that check, so a pair cannot pass because an edit did nothing.
 
 Neighbors in CHAINS are the pairs: with both breaks, the first one must be
 reported. The rule: pair each check with every check that can come next. That is
 both checks when the next value can fail in two ways, and, at the end of a loop
 body, the first check of the next state, player, or rejection entry. PLACES
-puts one fault at the first, a middle, or the last item of a loop, so a check
-that skips some items fails here. The plan of issue #226 names the few
-neighbors left out. These cannot have a pair:
+puts one fault at the first, a middle, or the last item of a loop. The plan of
+issue #226 names the few neighbors left out. These cannot have a pair:
 
 - A value of the wrong type or shape ends the read of that value, so nothing
   fails that check and a check of what the value holds. An entry that is not an
@@ -64,16 +63,21 @@ def day(number: int) -> date:
 SEEDED, AS_OF = day(20), day(60)
 ON_SEED, AFTER = SEEDED.isoformat(), day(61).isoformat()
 # In snapshot order. Only a seeded state, or a mixed state derived from one, has a date.
-# The doubles states of hal and jon and the singles state of eve are never played.
-PLAYERS = ("ann", "bob", "cal", "dot", "eve", "fay", "gus", "hal", "ivy", "jon")
-SEEDS = {DOUBLES: ("ann", "bob", "cal", "dot", "hal", "jon"), SINGLES: ("eve", "ivy", "jon")}
+# dee plays only her first state of three, and hal only his last.
+PLAYERS = ("ann", "bob", "cal", "dee", "dot", "eve", "fay", "gus", "hal", "ivy", "jon")
+SEEDS = {DOUBLES: "ann bob cal dot gus hal jon", MIXED: "dee hal", SINGLES: "ann dee eve ivy jon"}
+# The partner gap is too wide to reject a match here, but it turns off the baseline check.
+STRICT = Config(reject_content_duplicates=True, max_doubles_partner_gap=5.0)
 CONFIGS = {
     "default": Config(),
-    "no feed": Config(category_feeds_parent=False),
     "reject copies": Config(reject_content_duplicates=True),
-    # Too wide to reject a match here, but it turns off the baseline check.
-    "partner gap": Config(max_doubles_partner_gap=5.0),
+    "strict": STRICT,
+    "no feed": Config(category_feeds_parent=False),
+    "strict, no feed": dataclasses.replace(STRICT, category_feeds_parent=False),
 }
+FEED, NO_FEED = ("default", "reject copies", "strict"), ("no feed", "strict, no feed")
+REJECT = ("reject copies", "strict", "strict, no feed")
+NO_GAP = ("default", "reject copies", "no feed")
 
 
 def _match(match_id: str, on: int, team_a: str, team_b: str, fmt: RatingFormat) -> Match:
@@ -81,14 +85,17 @@ def _match(match_id: str, on: int, team_a: str, team_b: str, fmt: RatingFormat) 
 
 
 LEDGER = [
-    # Before the seeds of all four players: rejected, reserved, and seed-sensitive.
+    # Before the seeds of all their players: rejected, reserved, and seed-sensitive.
     _match("frozen-1", 5, "ann bob", "cal dot", DOUBLES),
     _match("frozen-2", 6, "ann bob", "cal jon", DOUBLES),
+    _match("frozen-3", 7, "ann bob", "cal gus", DOUBLES),
     _match("doubles-1", 30, "ann bob", "cal dot", DOUBLES),
     _match("doubles-1-copy", 30, "ann bob", "cal dot", DOUBLES),
-    _match("doubles-2", 32, "eve ivy", "fay gus", DOUBLES),
+    _match("doubles-2", 32, "eve ivy", "dee gus", DOUBLES),
     _match("mixed-1", 34, "ann bob", "eve fay", MIXED),
+    _match("mixed-2", 35, "ann bob", "dot fay", MIXED),
     _match("singles-1", 40, "ivy", "jon", SINGLES),
+    _match("singles-2", 42, "ann", "ivy", SINGLES),
     dataclasses.replace(
         _match("self-reported", 41, "gus", "hal", SINGLES),
         match_type=MatchType.SELF_REPORTED,
@@ -102,7 +109,7 @@ def _replayed(cfg_name: str) -> Snap:
     cfg = CONFIGS[cfg_name]
     scratch = RatingEngine(cfg)
     for fmt, names in SEEDS.items():
-        for name in names:
+        for name in names.split():
             seed = ExternalRatingSnapshot(fmt.value, 4.0, SEEDED, None, name, None)
             scratch.seed_external_rating(name, fmt, seed)
     return replay(LEDGER, scratch.players.values(), cfg=cfg, as_of=AS_OF).to_snapshot()
@@ -138,9 +145,6 @@ def state_of(snap: Snap, state: str) -> dict[str, Any]:
     return found
 
 
-# --- Edits -------------------------------------------------------------------
-
-
 def set_state(state: str, **values: object) -> Edit:
     return lambda snap: state_of(snap, state).update(values)
 
@@ -152,12 +156,6 @@ def unlist(player: str) -> Edit:
 
 def add_to_info(field: str, change: int) -> Edit:
     return lambda snap: snap["replay_info"].update({field: snap["replay_info"][field] + change})
-
-
-def inherit_a_live_update(snap: Snap) -> None:
-    """eve's mixed state inherits a live update, which her doubles state must then have."""
-    state_of(snap, "eve mixed")["inherited_live_updates"] = 1
-    state_of(snap, "eve doubles")["live_updates_since_replay"] = 1
 
 
 def undigest(snap: Snap) -> None:
@@ -181,30 +179,18 @@ def in_entry(place: int, change: Callable[[dict[str, Any]], object]) -> Edit:
     return lambda snap: change(list(snap["seed_sensitive_rejections"].values())[place])
 
 
-def set_entry(place: int, **values: object) -> Edit:
-    return in_entry(place, lambda entry: entry.update(values))
-
-
-def name_player(place: int, position: int, player: str) -> Edit:
-    """Name another player at this position of the rejection entry at this place."""
-    return in_entry(place, lambda entry: entry["players"].__setitem__(position, player))
-
-
 def in_turn(*edits: Edit) -> Edit:
     return lambda snap: [edit(snap) for edit in edits]
 
 
-# --- Breaks ------------------------------------------------------------------
-
-
 @dataclasses.dataclass(frozen=True)
 class Break:
-    """An edit that fails one check, a part of that check's message, and the config it needs."""
+    """An edit that fails one check, a part of that check's message, and the configs it fails in."""
 
     name: str
     edit: Edit
     message: str
-    cfg_name: str = "default"
+    cfg_names: tuple[str, ...] = tuple(CONFIGS)
 
 
 def dated(state: str, field: str, other: str | None, on: str, rule: str) -> Break:
@@ -216,9 +202,13 @@ def dated(state: str, field: str, other: str | None, on: str, rule: str) -> Brea
         assert dates[key] is not None and dates[key] != on
         dates[key] = on
 
+    # Without the feed a mixed state has no date, and ann meets fay in no doubles match.
+    seed_date = on == ON_SEED or field == "initial_source_date"
+    needs_feed = ("mixed" in state and seed_date) or (state, other) == ("ann doubles", "fay")
     where = field if other is None else f"{field}[{other!r}]"
     name = f"{state} {where} {'late' if on == AFTER else 'on seed'}"
-    return Break(name, edit, f"{path_of(state)}.{where} {rule}")
+    message = f"{path_of(state)}.{where} {rule}"
+    return Break(name, edit, message, FEED if needs_feed else tuple(CONFIGS))
 
 
 def late(state: str, field: str, other: str | None = None) -> Break:
@@ -235,6 +225,16 @@ def live(state: str) -> Break:
     return Break(f"{state} live", set_state(state, live_updates_since_replay=1), message)
 
 
+def inherits(player: str) -> Break:
+    """The mixed state inherits a live update, which the doubles state must then have."""
+    mixed, doubles = f"{player} mixed", f"{player} doubles"
+    edit = in_turn(
+        set_state(mixed, inherited_live_updates=1), set_state(doubles, live_updates_since_replay=1)
+    )
+    message = f"{path_of(mixed)}.inherited_live_updates must be 0 in a resumable"
+    return Break(f"{mixed} inherits", edit, message, FEED)
+
+
 def unlisted(player: str) -> Break:
     """A player with a played state, and in no rejection entry, not in ledger_player_ids."""
     message = f"players[{PLAYERS.index(player)}].id {player!r} has played matches but is not in"
@@ -243,65 +243,81 @@ def unlisted(player: str) -> Break:
 
 def entry_breaks(place: int) -> dict[str, Break]:
     """
-    The breaks of one rejection entry, frozen-1 (place 0) or frozen-2 (place 1).
+    The breaks of the rejection entry at this place, for frozen-1, frozen-2, or frozen-3.
 
-    frozen-1 names ann, bob, cal, and dot, and frozen-2 names ann, bob, cal, and jon.
+    Each names ann, bob, cal, and a player of its own: dot, jon, or gus.
     """
-    rejections = "seed_sensitive_rejections"
-    own = f"{rejections}['frozen-{place + 1}']"
+    rejections, only_here = "seed_sensitive_rejections", ("dot", "jon", "gus")[place]
+    own, copied = f"{rejections}['frozen-{place + 1}']", f"{rejections}['doubles-1-copy']"
     counted, to_counted = f"{rejections}['doubles-2']", rekey(place, "doubles-2")
-    change, set_to, name = (
-        functools.partial(edit, place) for edit in (in_entry, set_entry, name_player)
-    )
-    only_here = ("dot", "jon")[place]
-    breaks = [
-        Break("blank key", rekey(place, " "), f"{rejections} has a key that is not a non-blank"),
-        Break(
+    mixed, to_mixed = f"{rejections}['mixed-1']", rekey(place, "mixed-1")
+    no_date = "players names 'eve', which has no dated doubles"
+    change = functools.partial(in_entry, place)
+
+    def put(**values: object) -> Edit:
+        return change(lambda entry: entry.update(values))
+
+    def players(names: str) -> Edit:
+        return put(players=names.split())
+
+    def name(position: int, player: str) -> Edit:
+        return change(lambda entry: entry["players"].__setitem__(position, player))
+
+    singles = put(rating_format="singles", players=["ann", "bob"])
+    mixed_without_ann = in_turn(to_mixed, players("bob dot eve fay"))
+    everywhere: list[tuple[str, Edit, str]] = [
+        ("blank key", rekey(place, " "), f"{rejections} has a key that is not a non-blank str"),
+        (
             "not an object",
             lambda snap: snap[rejections].update({list(snap[rejections])[place]: []}),
             f"{own} must be an object",
         ),
-        Break("key not a str", change(lambda e: e.update({5: 1})), f"{own} has a key that is not"),
-        Break("missing key", change(lambda e: e.pop("players")), f"{own}: missing key 'players'"),
-        Break("unknown key", set_to(zz=1), f"{own}: unknown key 'zz'"),
-        Break("rating_format", set_to(rating_format="x"), f"{own}.rating_format must be a"),
+        ("key not a str", change(lambda e: e.update({5: 1})), f"{own} has a key that is not a str"),
+        ("missing key", change(lambda e: e.pop("players")), f"{own}: missing key 'players'"),
+        ("unknown key", put(zz=1), f"{own}: unknown key 'zz'"),
+        ("rating_format", put(rating_format="x"), f"{own}.rating_format must be a RatingFormat"),
         # A list cannot be hashed, so a lookup alone would raise TypeError.
-        Break("format is a list", set_to(rating_format=["x"]), f"{own}.rating_format must be a"),
-        Break("players not a list", set_to(players="ann"), f"{own}.players must be a list"),
-        Break("blank player", name(0, " "), f"{own}.players[0] must be a non-blank str"),
-        Break("3 players", change(lambda e: e["players"].pop()), f"{own}.players must name 4"),
-        Break("player order", in_turn(name(0, "bob"), name(1, "ann")), ".players must be sorted"),
-        Break("repeated player", name(1, "ann"), f"{own}.players must be sorted with no repeats"),
-        Break("key in neither", rekey(place, "nowhere"), f"{rejections} has key 'nowhere', which"),
-        Break(
-            "counted singles",
-            in_turn(to_counted, set_to(rating_format="singles", players=["ann", "bob"])),
-            f"{counted} is a processed match id, so its rating_format must be doubles",
-        ),
-        Break("no feed", to_counted, f"{counted} is a processed match id, which needs", "no feed"),
-        Break("abe unknown", in_turn(to_counted, name(0, "abe")), f"{counted}.players names 'abe'"),
-        Break("zed unknown", in_turn(to_counted, name(3, "zed")), f"{counted}.players names 'zed'"),
-        # ann and bob were mixed partners, but not against the other two.
-        Break("no category match", to_counted, f"{counted} names no player with a played"),
-        Break(
-            "key of a copy",
-            rekey(place, "doubles-1-copy"),
-            "['doubles-1-copy'] is a possible_duplicates key",
-            "reject copies",
-        ),
-        Break("no baseline", name(3, "eve"), ".players names 'eve', which has no dated doubles"),
-        Break(
-            "third player has no baseline",
-            in_turn(name(2, "eve"), name(3, "jon")),
-            f"{own}.players names 'eve', which has no dated doubles",
-        ),
-        Break(
+        ("format is a list", put(rating_format=["x"]), f"{own}.rating_format must be a Rating"),
+        ("players not a list", put(players="ann"), f"{own}.players must be a list"),
+        ("blank player", name(0, " "), f"{own}.players[0] must be a non-blank str"),
+        ("3 players", change(lambda e: e["players"].pop()), f"{own}.players must name 4 players"),
+        ("player order", in_turn(name(0, "bob"), name(1, "ann")), ".players must be sorted with"),
+        ("repeated player", name(1, "ann"), f"{own}.players must be sorted with no repeats"),
+        ("counted singles", in_turn(to_counted, singles), f"{counted} is a processed match id, so"),
+        # No config here has a singles gap rule, so the partner gap rule changes nothing.
+        ("no singles baseline", singles, f"{own}.players names 'bob', which has no dated singles"),
+        ("key in neither", rekey(place, "nowhere"), f"{rejections} has key 'nowhere', which is in"),
+        (
             "player unlisted",
             unlist(only_here),
             f"players names {only_here!r}, which is not in ledger_player_ids",
         ),
     ]
-    prefix = ("first entry", "later entry")[place]
+    with_feed: list[tuple[str, Edit, str]] = [
+        ("abe unknown", in_turn(to_counted, name(0, "abe")), f"{counted}.players names 'abe'"),
+        ("zed unknown", in_turn(to_counted, name(3, "zed")), f"{counted}.players names 'zed'"),
+        # ann and bob were mixed partners, but not against the other two.
+        ("no category match", to_counted, f"{counted} names no player with a played category"),
+        # Only ann's state shows a match of these four, and the entry does not name her.
+        ("match of ann, not named", mixed_without_ann, f"{mixed} names no player with a played"),
+    ]
+    without_gap: list[tuple[str, Edit, str]] = [
+        ("no baseline", name(3, "eve"), no_date),
+        ("no baseline, third", players("ann bob eve jon"), f"{own}.{no_date}"),
+        ("no baseline, second", players("ann eve hal jon"), f"{own}.{no_date}"),
+        ("no baseline, first", players("eve gus hal jon"), f"{own}.{no_date}"),
+    ]
+    needs_feed = f"{counted} is a processed match id, which needs category_feeds_parent"
+    counted_mixed = in_turn(to_mixed, players("ann bob eve fay"))
+    prefix = ("first entry", "later entry", "last entry")[place]
+    breaks = [
+        *(Break(*parts) for parts in everywhere),
+        *(Break(*parts, FEED) for parts in with_feed),
+        *(Break(*parts, NO_GAP) for parts in without_gap),
+        Break("no feed", to_counted, needs_feed, NO_FEED),
+        Break("key of a copy", rekey(place, "doubles-1-copy"), f"{copied} is a possible", REJECT),
+        Break("counted, no baseline", counted_mixed, f"{mixed}.{no_date}", FEED[:2]),
+    ]
     return {b.name: dataclasses.replace(b, name=f"{prefix} {b.name}") for b in breaks}
 
 
@@ -324,11 +340,6 @@ NO_AS_OF = Break(
     lambda snap: snap.update(calculated_as_of=None, replay_info=None),
     "snapshot.resumable must be false when calculated_as_of is null",
 )
-INHERITED = Break(
-    "eve mixed inherits",
-    inherit_a_live_update,
-    f"{path_of('eve mixed')}.inherited_live_updates must be 0 in a resumable",
-)
 CONSIDERED = Break("considered", add_to_info("matches_considered", 1), "considered must equal")
 COUNTED = Break("counted", add_to_info("matches_counted", -1), "matches_counted must equal")
 UNDIGESTED = Break("undigested", undigest, "processed_match_ids names 'doubles-2', which is not in")
@@ -340,13 +351,10 @@ CHAINS: list[tuple[Break, ...]] = [
     (STRAY_RESERVED, REJECTIONS_NOT_AN_OBJECT, NO_AS_OF, unlisted("ivy")),
     (UNLISTED_ANN, NO_AS_OF),
     # _check_resumable_dates: one state, then the next state and player
-    (
-        unlisted("ivy"),
-        late("ivy singles", "initial_source_date"),
-        late("ivy singles", "last_played"),
-    ),
+    (unlisted("ivy"), late("ivy singles", "initial_source_date")),
+    (late("ivy singles", "initial_source_date"), late("ivy singles", "last_played")),
     (late("ivy singles", "last_played"), late("ivy singles", "rd_as_of")),
-    (late("eve mixed", "rd_as_of"), INHERITED, late("eve mixed", "partners", "fay")),
+    (late("eve mixed", "rd_as_of"), inherits("eve"), late("eve mixed", "partners", "fay")),
     (late("eve mixed", "partners", "fay"), late("eve mixed", "opponents", "ann"), unlisted("hal")),
     (late("eve doubles", "opponents", "gus"), late("eve mixed", "last_played"), unlisted("hal")),
     (late("ann doubles", "opponents", "cal"), late("ann mixed", "initial_source_date")),
@@ -357,7 +365,7 @@ CHAINS: list[tuple[Break, ...]] = [
     (on_seed("ann doubles", "partners", "bob"), on_seed("ann doubles", "opponents", "cal")),
     (on_seed("ann doubles", "opponents", "cal"), on_seed("ann mixed")),
     (on_seed("ann doubles", "opponents", "cal"), on_seed("ivy singles"), live("ann doubles")),
-    (on_seed("ann mixed", "opponents", "eve"), on_seed("bob doubles")),
+    (on_seed("ann singles", "opponents", "ivy"), on_seed("bob doubles")),
     (on_seed("jon singles", "opponents", "ivy"), live("ann doubles")),
     (live("ann doubles"), CONSIDERED, COUNTED, UNDIGESTED),
     (live("ann mixed"), live("eve doubles"), CONSIDERED),
@@ -375,17 +383,17 @@ CHAINS: list[tuple[Break, ...]] = [
 PAIRS = [pair for chain in CHAINS for pair in itertools.pairwise(chain)]
 
 # One fault at the first, a middle, or the last item of the loops over players,
-# states, contacts, entries, and named players.
-STATES = ("ann doubles", "bob mixed", "jon singles")
+# one player's states, contacts, entries, and named players.
+STATES = ("ann doubles", "ann mixed", "ann singles", "bob mixed", "jon singles")
 DATES = ("initial_source_date", "last_played", "rd_as_of")
 PLACES = [
     *(late(state, field) for state in STATES for field in DATES),
     *(break_of(state) for state in STATES for break_of in (on_seed, live)),
     *(late("ann doubles", "opponents", other) for other in ("cal", "dot", "fay")),
     *(on_seed("ann doubles", "opponents", other) for other in ("cal", "dot", "fay")),
-    *(unlisted(player) for player in ("eve", "hal")),
-    *FIRST.values(),
-    *LATER.values(),
+    *(unlisted(player) for player in ("dee", "eve", "hal")),
+    *(inherits(player) for player in ("ann", "bob")),
+    *(one for place in range(3) for one in entry_breaks(place).values()),
 ]
 BREAKS = {one.name: one for one in itertools.chain(*CHAINS, PLACES)}
 
@@ -394,30 +402,32 @@ BREAKS = {one.name: one for one in itertools.chain(*CHAINS, PLACES)}
 def test_the_good_snapshot_loads_and_resumes(cfg_name: str) -> None:
     snap, cfg = good_snapshot(cfg_name), CONFIGS[cfg_name]
     assert tuple(player["id"] for player in snap["players"]) == PLAYERS
-    assert list(snap["seed_sensitive_rejections"]) == ["frozen-1", "frozen-2"]
+    assert list(snap["seed_sensitive_rejections"]) == ["frozen-1", "frozen-2", "frozen-3"]
     # The passes over states must go on after a state that is not played or has no date.
-    for state in ("eve singles", "hal doubles", "jon doubles"):
+    for state in ("dee mixed", "dee singles", "hal doubles", "hal mixed", "jon doubles"):
         assert state_of(snap, state)["matches_played"] == 0
     assert state_of(snap, "ivy doubles")["initial_source_date"] is None
     assert RatingEngine.from_snapshot(snap, cfg).to_snapshot() == snap
     assert replay(LEDGER, cfg=cfg, as_of=AS_OF, from_snapshot=snap).to_snapshot() == snap
 
 
-@pytest.mark.parametrize("name", BREAKS)
-def test_a_break_alone_gives_its_own_error(name: str) -> None:
-    one = BREAKS[name]
-    snap = good_snapshot(one.cfg_name)
-    one.edit(snap)
-    check_error(snap, one.message, one.cfg_name)
+@pytest.mark.parametrize(
+    ("name", "cfg_name"), [(name, cfg) for name in BREAKS for cfg in BREAKS[name].cfg_names]
+)
+def test_a_break_alone_gives_its_own_error(name: str, cfg_name: str) -> None:
+    snap = good_snapshot(cfg_name)
+    BREAKS[name].edit(snap)
+    check_error(snap, BREAKS[name].message, cfg_name)
 
 
 @pytest.mark.parametrize(
     ("winner", "loser"), PAIRS, ids=[f"{a.name} before {b.name}" for a, b in PAIRS]
 )
 def test_the_earlier_check_is_reported(winner: Break, loser: Break) -> None:
-    # The no feed and reject copies breaks need their config. The other break of
-    # such a pair is shown to fail alone under the default one.
-    cfg_name = winner.cfg_name if winner.cfg_name != "default" else loser.cfg_name
+    # Only a no feed break shares no config with the break after it, which needs the feed
+    # to be reported at all.
+    shared = [name for name in winner.cfg_names if name in loser.cfg_names]
+    cfg_name = (shared or winner.cfg_names)[0]
     snap, swapped = good_snapshot(cfg_name), good_snapshot(cfg_name)
     in_turn(winner.edit, loser.edit)(snap)
     in_turn(loser.edit, winner.edit)(swapped)
@@ -445,8 +455,9 @@ def test_the_first_format_is_reported(break_of: Callable[[str], Break]) -> None:
     snap = good_snapshot()
     ann = snap["players"][PLAYERS.index("ann")]
     ann["ratings"] = dict(reversed(ann["ratings"].items()))
-    assert list(ann["ratings"]) == ["mixed_doubles", "doubles"]
-    in_turn(break_of("ann doubles").edit, break_of("ann mixed").edit)(snap)
+    assert list(ann["ratings"]) == ["singles", "mixed_doubles", "doubles"]
+    for state in ("ann doubles", "ann mixed", "ann singles"):
+        break_of(state).edit(snap)
     check_error(snap, break_of("ann doubles").message)
 
 
@@ -457,11 +468,8 @@ def test_the_first_contact_is_reported() -> None:
 
 
 def test_the_first_undigested_match_is_reported() -> None:
-    """
-    Many counted matches have no digest, so an unsorted set rarely gives the first.
-
-    As many rejected matches with a digest keep both counts of replay_info right.
-    """
+    # An unsorted set of many ids rarely gives the first. The rejected ones, which have a
+    # digest, keep both counts of replay_info right.
     snap = good_snapshot()
     for number in reversed(range(100)):
         snap["processed_match_ids"].append(f"counted-{number:02d}")
@@ -472,21 +480,16 @@ def test_the_first_undigested_match_is_reported() -> None:
     check_error(snap, "processed_match_ids names 'counted-00', which is not in ledger_digests")
 
 
-@pytest.mark.parametrize(
-    ("player", "extra_partner"), [("ann", "eve"), ("bob", None), ("eve", None), ("fay", "ann")]
-)
-def test_a_counted_category_match_is_found(player: str, extra_partner: str | None) -> None:
+@pytest.mark.parametrize("player", ["ann", "bob", "eve", "fay"])
+def test_a_counted_category_match_is_found(player: str) -> None:
     """
     An entry of a counted mixed match loads when any one named player's state shows the match.
 
-    The extra partner, named too, sorts after ann's real partner and before fay's.
+    That player has also partnered the other two, so the real partner is found among three.
     """
-    snap = good_snapshot("partner gap")
-    named = ["ann", "bob", "eve", "fay"]
+    snap, named = good_snapshot("strict"), ["ann", "bob", "eve", "fay"]
     for other in set(named) - {player}:
         del snap["players"][PLAYERS.index(other)]["ratings"]["mixed_doubles"]
-    if extra_partner is not None:
-        state_of(snap, f"{player} mixed")["partners"][extra_partner] = day(34).isoformat()
-    entry = {"players": named, "rating_format": "doubles"}
-    snap["seed_sensitive_rejections"] = {"mixed-1": entry}
-    RatingEngine.from_snapshot(snap, CONFIGS["partner gap"])
+        state_of(snap, f"{player} mixed")["partners"][other] = AS_OF.isoformat()
+    snap["seed_sensitive_rejections"] = {"mixed-1": {"players": named, "rating_format": "doubles"}}
+    RatingEngine.from_snapshot(snap, CONFIGS["strict"])
