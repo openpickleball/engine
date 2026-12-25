@@ -91,14 +91,6 @@ def _format_points(value: object) -> int | None:
     return points if _is_config_whole(points) else None
 
 
-# Config fields that hold a mapping. __post_init__ stores each as a read-only copy.
-_CONFIG_MAPPING_FIELDS = (
-    "scale_by_scoring",
-    "win_calibration_by_scoring",
-    "match_weights",
-    "game_length_weights",
-)
-
 # The largest rating bound, RD bound, or daily RD growth a Config accepts.
 # Squaring a value this size is finite, and so are team sums, rating gaps,
 # and imbalance across the whole rating range.
@@ -115,55 +107,6 @@ _INT_BONUS_LIMIT_TEXT = "2**511"
 _MAX_GAME_COUNT = sys.maxsize
 
 
-# Config scalar fields by kind, checked for type and finiteness first.
-_CONFIG_NUMBER_FIELDS = (
-    "min_rating",
-    "max_rating",
-    "default_rating",
-    "k_min",
-    "k_max",
-    "rd_min",
-    "rd_max",
-    "new_player_rd",
-    "external_seed_rd",
-    "category_seed_rd",
-    "rd_shrink_per_match",
-    "rd_growth_per_day",
-    "win_weight",
-    "game_count_bonus",
-    "max_information_multiplier",
-    "self_reported_repeat_factor",
-    "established_reliability_threshold",
-)
-_CONFIG_WHOLE_FIELDS = (
-    "replay_interval_days",
-    "diversity_window_days",
-    "diversity_target",
-    "self_reported_repeat_window_days",
-    "self_reported_max_repeats",
-    "import_reliability_carry_matches",
-    "import_reliability_max_age_days",
-    "established_min_verified_matches",
-    "connectivity_min_shared_contacts",
-    "connectivity_min_contact_days",
-    "connectivity_min_outside_players",
-)
-_CONFIG_OPTIONAL_NUMBER_FIELDS = (
-    "connectivity_reliability_cap",
-    "max_singles_rating_gap",
-    "max_doubles_partner_gap",
-)
-_CONFIG_BOOL_FIELDS = (
-    "self_reported_requires_both_teams",
-    "reject_content_duplicates",
-    "category_feeds_parent",
-)
-_CONFIG_DAY_FIELDS = (
-    "replay_interval_days",
-    "diversity_window_days",
-    "self_reported_repeat_window_days",
-    "import_reliability_max_age_days",
-)
 # The form of Config.params_version: v, then a positive whole number in
 # ASCII digits with no leading zero. fullmatch, so no trailing newline passes.
 _PARAMS_VERSION = re.compile(r"v[1-9][0-9]*")
@@ -171,9 +114,6 @@ _PARAMS_VERSION_FORM = (
     "params_version must be None or v<N>, with N a positive whole number "
     "and no leading zero, such as v1"
 )
-# The two version labels, which change no rating: parameter_fingerprint()
-# leaves them out.
-_CONFIG_LABEL_FIELDS = ("version", "params_version")
 # Type failures that keep the message an earlier release already raised.
 _CONFIG_TYPE_MESSAGES = {
     "established_reliability_threshold": (
@@ -188,6 +128,36 @@ _CONFIG_TYPE_MESSAGES = {
     "connectivity_min_shared_contacts": "connectivity_min_shared_contacts must be a positive int",
     "connectivity_min_contact_days": "connectivity_min_contact_days must be a positive int",
     "connectivity_min_outside_players": "connectivity_min_outside_players must be a positive int",
+}
+
+# The kinds of Config field. Each field declares one, as its metadata. The
+# tables below the class group the fields by kind. The type checks, the stored
+# plain values and copies, from_dict(), and the rebuild of a caller's config
+# read those tables. A field's range check is not part of its kind: it goes in
+# the check helper for the field's group.
+_NUMBER = {"kind": "number"}
+_WHOLE = {"kind": "whole"}
+# A whole number of days, used in date arithmetic, so at most _MAX_DAYS.
+_DAYS = {"kind": "whole", "counts_days": True}
+_OPTIONAL_NUMBER = {"kind": "optional number"}
+_BOOL = {"kind": "bool"}
+# A mapping with one finite number for each member of an enum.
+_BY_SCORING_TYPE = {"kind": "mapping", "keyed_by": ScoringType}
+_BY_MATCH_TYPE = {"kind": "mapping", "keyed_by": MatchType}
+# The last three kinds have steps that name their fields one by one. Another
+# field of one of these kinds needs its own code in those steps. The first is a
+# mapping keyed by whole numbers.
+_BY_GAME_LENGTH = {"kind": "mapping"}
+_GAME_FORMATS = {"kind": "game formats"}
+# A version label. It changes no rating, so parameter_fingerprint() leaves it out.
+_LABEL = {"kind": "label"}
+_FIELD_KINDS = frozenset(
+    {"number", "whole", "optional number", "bool", "mapping", "game formats", "label"}
+)
+# What an error message calls a member of each enum that keys a mapping.
+_ENUM_KEY_LABELS: dict[type[Enum], str] = {
+    ScoringType: "scoring type",
+    MatchType: "match type",
 }
 
 
@@ -225,7 +195,7 @@ class Config:
     "Parameters", for what each field means.
     """
 
-    version: str = __version__
+    version: str = field(default=__version__, metadata=_LABEL)
 
     # The published parameter set's label, "v<N>" with N a positive whole
     # number and no leading zero, so it names a file such as
@@ -233,12 +203,12 @@ class Config:
     # None, the default, means the config is not a published parameter set.
     # A label only: it changes no rating. parameter_fingerprint() leaves it
     # out, and fingerprint() includes it.
-    params_version: str | None = None
+    params_version: str | None = field(default=None, metadata=_LABEL)
 
     # Rating scale
-    min_rating: float = 2.0
-    max_rating: float = 8.0
-    default_rating: float = 3.5
+    min_rating: float = field(default=2.0, metadata=_NUMBER)
+    max_rating: float = field(default=8.0, metadata=_NUMBER)
+    default_rating: float = field(default=3.5, metadata=_NUMBER)
 
     # Logistic expectation curve, one scale per scoring type, because side-out
     # and rally scoring produce different point shares for the same skill gap.
@@ -248,7 +218,8 @@ class Config:
         default_factory=lambda: {
             ScoringType.SIDE_OUT: 2.9,
             ScoringType.RALLY: 2.9,
-        }
+        },
+        metadata=_BY_SCORING_TYPE,
     )
 
     # Win-probability calibration, one exponent per scoring type: the match win
@@ -257,23 +228,24 @@ class Config:
         default_factory=lambda: {
             ScoringType.SIDE_OUT: 1.0,
             ScoringType.RALLY: 1.0,
-        }
+        },
+        metadata=_BY_SCORING_TYPE,
     )
 
     # Per-player responsiveness. K is derived from RD, and each player moves
     # by their own K, so team-average movement is not always zero-sum.
     # MatchResult.imbalance reports the net.
-    k_min: float = 0.12
-    k_max: float = 0.60
+    k_min: float = field(default=0.12, metadata=_NUMBER)
+    k_max: float = field(default=0.60, metadata=_NUMBER)
 
     # Rating deviation (RD) is OPEN's internal uncertainty measure.
-    rd_min: float = 0.10
-    rd_max: float = 0.80
-    new_player_rd: float = 0.80
-    external_seed_rd: float = 0.42
-    category_seed_rd: float = 0.50
-    rd_shrink_per_match: float = 0.08
-    rd_growth_per_day: float = 0.012
+    rd_min: float = field(default=0.10, metadata=_NUMBER)
+    rd_max: float = field(default=0.80, metadata=_NUMBER)
+    new_player_rd: float = field(default=0.80, metadata=_NUMBER)
+    external_seed_rd: float = field(default=0.42, metadata=_NUMBER)
+    category_seed_rd: float = field(default=0.50, metadata=_NUMBER)
+    rd_shrink_per_match: float = field(default=0.08, metadata=_NUMBER)
+    rd_growth_per_day: float = field(default=0.012, metadata=_NUMBER)
 
     # Match performance: actual = (1 - win_weight) * pooled point share
     # + win_weight * (1 if team A won else 0). The default 0.0 is pure
@@ -284,7 +256,7 @@ class Config:
     # The default changes only when out-of-sample evaluation supports
     # another value (issue #20). See "Match performance" in
     # docs/behavior.md for the full policy.
-    win_weight: float = 0.0
+    win_weight: float = field(default=0.0, metadata=_NUMBER)
 
     # Evidence quality. These are OPEN policy choices.
     match_weights: Mapping[MatchType, float] = field(
@@ -293,11 +265,14 @@ class Config:
             MatchType.LEAGUE: 0.90,
             MatchType.REC_VERIFIED: 0.75,
             MatchType.SELF_REPORTED: 0.40,
-        }
+        },
+        metadata=_BY_MATCH_TYPE,
     )
 
     # Game formats accepted for rating, as (scoring type, points to).
-    allowed_game_formats: frozenset[tuple[ScoringType, int]] = ALL_GAME_FORMATS
+    allowed_game_formats: frozenset[tuple[ScoringType, int]] = field(
+        default=ALL_GAME_FORMATS, metadata=_GAME_FORMATS
+    )
 
     # Information multiplier: longer games and more games carry more evidence.
     # multiplier = min(max, length_weight[points_to] * (1 + bonus * (games - 1)))
@@ -306,24 +281,25 @@ class Config:
             11: 1.00,
             15: 1.10,
             21: 1.20,
-        }
+        },
+        metadata=_BY_GAME_LENGTH,
     )
-    game_count_bonus: float = 0.12
-    max_information_multiplier: float = 1.30
+    game_count_bonus: float = field(default=0.12, metadata=_NUMBER)
+    max_information_multiplier: float = field(default=1.30, metadata=_NUMBER)
 
     # Published recalculation schedule. Informational: the platform runs
     # replay() on this interval and labels ratings between runs as live.
-    replay_interval_days: int = 7
+    replay_interval_days: int = field(default=7, metadata=_DAYS)
 
     # Diversity uses a rolling window.
-    diversity_window_days: int = 365
-    diversity_target: int = 12
+    diversity_window_days: int = field(default=365, metadata=_DAYS)
+    diversity_target: int = field(default=12, metadata=_WHOLE)
 
     # Self-reported match safeguards.
-    self_reported_requires_both_teams: bool = True
-    self_reported_repeat_window_days: int = 90
-    self_reported_repeat_factor: float = 0.5
-    self_reported_max_repeats: int = 4
+    self_reported_requires_both_teams: bool = field(default=True, metadata=_BOOL)
+    self_reported_repeat_window_days: int = field(default=90, metadata=_DAYS)
+    self_reported_repeat_factor: float = field(default=0.5, metadata=_NUMBER)
+    self_reported_max_repeats: int = field(default=4, metadata=_WHOLE)
 
     # Likely duplicates: a match with the same played_on, the same two teams
     # (either side may be team A), and the same game scores as an earlier
@@ -335,11 +311,11 @@ class Config:
     # survives, whatever its match type or format, so a weaker or
     # relabeled copy can win. Use True only when the backend trusts who
     # files reports. See "Likely duplicates" in docs/behavior.md.
-    reject_content_duplicates: bool = False
+    reject_content_duplicates: bool = field(default=False, metadata=_BOOL)
 
     # Imported reliability display.
-    import_reliability_carry_matches: int = 10
-    import_reliability_max_age_days: int = 365
+    import_reliability_carry_matches: int = field(default=10, metadata=_WHOLE)
+    import_reliability_max_age_days: int = field(default=365, metadata=_DAYS)
 
     # Reliability label. PlayerSummary.established is True when OPEN-earned
     # reliability, as displayed, is at least the threshold (0-100) and the
@@ -350,8 +326,8 @@ class Config:
     # below the threshold (issue #164). A label only: it changes no rating,
     # prediction, or evaluation. A minimum of 0 leaves the reliability rule
     # alone and turns that cap off.
-    established_reliability_threshold: float = 60.0
-    established_min_verified_matches: int = 3
+    established_reliability_threshold: float = field(default=60.0, metadata=_NUMBER)
+    established_min_verified_matches: int = field(default=3, metadata=_WHOLE)
 
     # Network connectivity, a reliability label (issue #58). Measured per
     # rating format over the diversity window at the summary's reference
@@ -371,18 +347,18 @@ class Config:
     # out-of-sample review of real ledgers supports a default (issue #58). A label only: it
     # changes no rating, prediction, or evaluation. The defaults are
     # declared choices, not calibrated ones.
-    connectivity_reliability_cap: float | None = None
-    connectivity_min_shared_contacts: int = 4
-    connectivity_min_contact_days: int = 3
-    connectivity_min_outside_players: int = 8
+    connectivity_reliability_cap: float | None = field(default=None, metadata=_OPTIONAL_NUMBER)
+    connectivity_min_shared_contacts: int = field(default=4, metadata=_WHOLE)
+    connectivity_min_contact_days: int = field(default=3, metadata=_WHOLE)
+    connectivity_min_outside_players: int = field(default=8, metadata=_WHOLE)
 
     # Category doubles matches also update overall doubles, and all doubles
     # formats share one self-reported repeat count.
-    category_feeds_parent: bool = True
+    category_feeds_parent: bool = field(default=True, metadata=_BOOL)
 
     # Optional eligibility filters. Disabled by default.
-    max_singles_rating_gap: float | None = None
-    max_doubles_partner_gap: float | None = None
+    max_singles_rating_gap: float | None = field(default=None, metadata=_OPTIONAL_NUMBER)
+    max_doubles_partner_gap: float | None = field(default=None, metadata=_OPTIONAL_NUMBER)
 
     def __post_init__(self) -> None:
         """
@@ -541,14 +517,11 @@ class Config:
         """
         Store the enum-keyed mappings as read-only copies keyed by members.
 
-        In order scale_by_scoring, win_calibration_by_scoring, then
-        match_weights: each needs exactly one value for every member.
+        For each field in _CONFIG_ENUM_KEYS, in order: it needs exactly one
+        value for every member.
         """
-        for name, kind, label in (
-            ("scale_by_scoring", ScoringType, "scoring type"),
-            ("win_calibration_by_scoring", ScoringType, "scoring type"),
-            ("match_weights", MatchType, "match type"),
-        ):
+        for name, kind in _CONFIG_ENUM_KEYS.items():
+            label = _ENUM_KEY_LABELS[kind]
             # Each key is converted exactly once, and every check reads the
             # converted list: a key hashed twice could hash as one member
             # for a check and as another for the stored mapping.
@@ -868,13 +841,8 @@ class Config:
         if unknown:
             raise ConfigError(f"Config data has unknown keys: {', '.join(unknown)}")
         values = {name: data[name] for name in names}
-        values["scale_by_scoring"] = _enum_keyed(
-            values["scale_by_scoring"], ScoringType, "scale_by_scoring"
-        )
-        values["win_calibration_by_scoring"] = _enum_keyed(
-            values["win_calibration_by_scoring"], ScoringType, "win_calibration_by_scoring"
-        )
-        values["match_weights"] = _enum_keyed(values["match_weights"], MatchType, "match_weights")
+        for name, kind in _CONFIG_ENUM_KEYS.items():
+            values[name] = _enum_keyed(values[name], kind, name)
         values["game_length_weights"] = _int_keyed(values["game_length_weights"])
         values["allowed_game_formats"] = _game_formats(values["allowed_game_formats"])
         try:
@@ -1076,7 +1044,48 @@ _PUBLISHED_PARAMETER_SETS: tuple[tuple[str, str], ...] = (("v1", "f9149f3c38a01e
 # tests/test_parameter_set_carry_over.py checks them.
 _EARLIER_PARAMETER_FINGERPRINTS: tuple[tuple[str, str, tuple[str, ...]], ...] = ()
 
-_CONFIG_FIELD_NAMES = frozenset(f.name for f in fields(Config))
+
+def _declared_kinds(cls: type) -> dict[str, Mapping[str, object]]:
+    """
+    Each field of cls with its declared kind, in field order.
+
+    Raises ConfigError for a field that declares no known kind. It runs on
+    Config when this module is imported, so a new field without a kind stops
+    the import instead of going unchecked.
+    """
+    kinds: dict[str, Mapping[str, object]] = {}
+    for f in fields(cls):
+        if f.metadata.get("kind") not in _FIELD_KINDS:
+            raise ConfigError(f"{cls.__name__}.{f.name} declares no known kind")
+        kinds[f.name] = f.metadata
+    return kinds
+
+
+# Config's fields by kind. Each table is in field order, and the checks run in
+# table order. The kinds are read once, here, from the class. No check reads
+# them from a config, since an instance can hide its fields.
+_CONFIG_KINDS = _declared_kinds(Config)
+
+
+def _fields_of_kind(kind: str) -> tuple[str, ...]:
+    return tuple(name for name, declared in _CONFIG_KINDS.items() if declared["kind"] == kind)
+
+
+_CONFIG_NUMBER_FIELDS = _fields_of_kind("number")
+_CONFIG_WHOLE_FIELDS = _fields_of_kind("whole")
+_CONFIG_OPTIONAL_NUMBER_FIELDS = _fields_of_kind("optional number")
+_CONFIG_BOOL_FIELDS = _fields_of_kind("bool")
+_CONFIG_MAPPING_FIELDS = _fields_of_kind("mapping")
+_CONFIG_LABEL_FIELDS = _fields_of_kind("label")
+_CONFIG_DAY_FIELDS = tuple(name for name, kind in _CONFIG_KINDS.items() if "counts_days" in kind)
+# The enum each enum-keyed mapping field is keyed by.
+_CONFIG_ENUM_KEYS = {
+    name: cast("type[Enum]", kind["keyed_by"])
+    for name, kind in _CONFIG_KINDS.items()
+    if "keyed_by" in kind
+}
+
+_CONFIG_FIELD_NAMES = frozenset(_CONFIG_KINDS)
 
 
 def _config_enum_key(key: object, kind: type[Enum], name: str) -> Enum | None:
@@ -1144,14 +1153,6 @@ def _config_shape_checked(cfg: object) -> Config:
 # The _data slot of _FrozenMapping, read without calling any method of the
 # object that holds it (issue #122).
 _FROZEN_DATA = cast(MemberDescriptorType, vars(_FrozenMapping)["_data"])
-
-
-# The enum each enum-keyed Config mapping field is keyed by.
-_CONFIG_ENUM_KEYS: dict[str, type[Enum]] = {
-    "scale_by_scoring": ScoringType,
-    "win_calibration_by_scoring": ScoringType,
-    "match_weights": MatchType,
-}
 
 
 def _leaf_value(name: str, value: object) -> object:
