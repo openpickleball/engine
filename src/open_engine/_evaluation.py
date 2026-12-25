@@ -195,24 +195,35 @@ def prequential_predictions(
     shape = _check_evaluation_arguments(cfg, scoring, burn_in_matches, mode, score_from, anchor)
     rows = list(matches)
     seeds = list(seed_players)
+    checked = _config_or_default(shape)
+    ordered, checked_seeds = _checked_inputs(rows, seeds, checked)
     return _prequential(
-        rows,
-        seeds,
-        cfg=_config_or_default(shape),
+        ordered,
+        checked_seeds,
+        cfg=checked,
         scoring=scoring,
         burn_in_matches=burn_in_matches,
         score_from=score_from,
     )
 
 
-def _check_prequential_seeds(seeds: list[Player], cfg: Config, completed: list[Match]) -> None:
+def _checked_inputs(
+    rows: list[Match], seeds: list[Player], cfg: Config
+) -> tuple[list[Match], list[Player]]:
     """
-    _prequential's seed checks, before any rating work.
+    The rows in ledger order and the seeds, after every check on them.
 
-    Each seed in order goes through add_player's checks on a scratch
-    engine (against the earlier seeds too), then, when the ledger has a
-    completed match, the check that it is not dated after the last one.
+    cfg is a checked, rebuilt Config (or fit_scale's first trial), used as it
+    is. _ledger checks the rows first. Then each seed in order goes through
+    add_player's checks on a scratch engine (against the earlier seeds too),
+    and, when the ledger has a completed match, the check that it is not
+    dated after the last one. The rows and seeds returned are the engine's
+    own copies, the ones that were checked.
     """
+    ordered = _ledger(rows)
+    # Non-completed rows move no rating: they are recorded, but never set the
+    # seed date limit.
+    completed = [m for m in ordered if m.status is MatchStatus.COMPLETED]
     # add_player on a scratch engine applies every seed check, against the
     # earlier seeds too, in the same order and with the same messages, so
     # both modes reject the same seeds before any rating work.
@@ -222,11 +233,14 @@ def _check_prequential_seeds(seeds: list[Player], cfg: Config, completed: list[M
         scratch._add_seed(player, held)
         if completed:
             _check_seed_date(player, completed[-1].played_on, "the last completed ledger match")
+    # The scratch engine records nothing, so its players are still the seeds,
+    # in input order.
+    return ordered, list(scratch.players.values())
 
 
 def _prequential(
-    matches: Iterable[Match],
-    seed_players: Iterable[Player],
+    ordered: list[Match],
+    seeds: list[Player],
     *,
     cfg: Config,
     scoring: ScoringType | None,
@@ -234,22 +248,13 @@ def _prequential(
     score_from: date | None,
 ) -> list[PrequentialPrediction]:
     """
-    prequential_predictions after its argument checks.
+    prequential_predictions after its checks.
 
-    cfg is a checked, rebuilt Config (or a fit_scale trial built with
-    Config(...)), used as it is: the scratch and live engines do not
-    rebuild it again.
+    ordered and seeds come from _checked_inputs. This reads them and changes
+    neither, so the trials of fit_scale share them. cfg is a checked, rebuilt
+    Config (or a fit_scale trial built with Config(...)), used as it is: the
+    engine does not rebuild it again.
     """
-    # Read each caller iterable once, before any row or seed is checked, so
-    # a generator cannot change a row between its check and its use.
-    rows = list(matches)
-    seeds = list(seed_players)
-    ordered = _ledger(rows)
-    # Non-completed rows move no rating: they are recorded, but never set the
-    # seed date limit.
-    completed = [m for m in ordered if m.status is MatchStatus.COMPLETED]
-    _check_prequential_seeds(seeds, cfg, completed)
-
     # One pass serves both modes. Scheduled mode predicts a window from a
     # replay of the earlier windows. That replay records the same matches in
     # the same order as this engine, and a match moves ratings the same way in
@@ -258,10 +263,11 @@ def _prequential(
     engine = _engine_under(cfg)
     held = engine._held_identities()
     for player in seeds:
+        # Stores a copy, so recording a match never changes the seed.
         engine._add_seed(player, held)
 
     predictions: list[PrequentialPrediction] = []
-    # _ledger checked every row, so the loop calls _record, not record.
+    # _checked_inputs checked every row, so the loop calls _record, not record.
     for match in ordered:
         eligible = (
             (scoring is None or match.game_format.scoring is scoring)
@@ -319,9 +325,10 @@ def evaluate(
     rows = list(matches)
     seeds = list(seed_players)
     checked = _config_or_default(shape)
+    ordered, checked_seeds = _checked_inputs(rows, seeds, checked)
     predictions = _prequential(
-        rows,
-        seeds,
+        ordered,
+        checked_seeds,
         cfg=checked,
         scoring=scoring,
         burn_in_matches=burn_in_matches,
@@ -594,7 +601,7 @@ def fit_scale(
     _check_search_bounds(low, high, tolerance)
     shape = _check_evaluation_arguments(cfg, scoring, burn_in_matches, mode, score_from, anchor)
     _check_fit_scoring(scoring)
-    ledger = list(matches)
+    rows = list(matches)
     seeds = list(seed_players)
     # Built after matches and seed_players are read (issue #122).
     checked = _config_or_default(shape)
@@ -604,15 +611,20 @@ def fit_scale(
     # reads the instance's own __dataclass_fields__ and __class__.
     base = {f.name: getattr(checked, f.name) for f in fields(Config)}
 
+    def trial_config(scale: float) -> Config:
+        return Config(**{**base, "scale_by_scoring": {**checked.scale_by_scoring, scoring: scale}})
+
+    # Checked once, under the config of the first trial. Trial configs differ
+    # only in one scale, which no row or seed check reads.
+    ordered, checked_seeds = _checked_inputs(rows, seeds, trial_config(low))
+
     def run(scale: float) -> tuple[EvaluationReport, float]:
         key = round(scale, 6)
         if key not in cache:
-            trial = Config(
-                **{**base, "scale_by_scoring": {**checked.scale_by_scoring, scoring: scale}}
-            )
+            trial = trial_config(scale)
             predictions = _prequential(
-                ledger,
-                seeds,
+                ordered,
+                checked_seeds,
                 cfg=trial,
                 scoring=scoring,
                 burn_in_matches=burn_in_matches,
@@ -701,10 +713,12 @@ def fit_win_calibration(
     _check_fit_scoring(scoring)
     rows = list(matches)
     seeds = list(seed_players)
+    checked = _config_or_default(shape)
+    ordered, checked_seeds = _checked_inputs(rows, seeds, checked)
     predictions = _prequential(
-        rows,
-        seeds,
-        cfg=_config_or_default(shape),
+        ordered,
+        checked_seeds,
+        cfg=checked,
         scoring=scoring,
         burn_in_matches=burn_in_matches,
         score_from=score_from,
