@@ -13,22 +13,29 @@ import ast
 import itertools
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, is_dataclass
 from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 
 import pytest
 
 import open_engine
+import open_engine._evaluation as evaluation_module
 import open_engine._ledger as ledger_module
+from helpers import derived_seed
 from open_engine import (
     Config,
+    ConfigError,
+    ExternalRatingSnapshot,
     GameFormat,
     InvalidMatchError,
+    InvalidSeedError,
     LedgerConflictError,
     Match,
     MatchStatus,
     MatchType,
+    Player,
+    PrequentialPrediction,
     RatingEngine,
     RatingFormat,
     RatingState,
@@ -362,6 +369,15 @@ def test_a_ledger_call_checks_each_row_once(
     assert checks == {"validate": once, "_validate_field_types": once, "_canonical": {}}
 
 
+@pytest.mark.parametrize("call", [evaluate, fit_win_calibration])
+def test_an_evaluation_checks_each_row_once(
+    checks: dict[str, Counter[str]], call: Callable[..., object]
+) -> None:
+    call(ROWS, burn_in_matches=0)
+    once = {row.match_id: 1 for row in ROWS}
+    assert checks == {"validate": once, "_validate_field_types": once, "_canonical": {}}
+
+
 def test_a_resume_checks_each_row_once(checks: dict[str, Counter[str]]) -> None:
     snapshot = replay(ROWS[:1], as_of=BEFORE).to_snapshot()
     for counts in checks.values():
@@ -621,6 +637,140 @@ def test_clone_state_copies_every_field() -> None:
     assert vars(clone) == values
     assert clone.partners is not state.partners
     assert clone.opponents is not state.opponents
+
+
+# -- the trials of one fit_scale call ----------------------------------------------
+
+MIXED = RatingFormat.MIXED_DOUBLES
+
+
+def _import(rating: float, **details: object) -> ExternalRatingSnapshot:
+    return ExternalRatingSnapshot("syn-source", rating, date(2026, 2, 1), **details)  # type: ignore[arg-type]
+
+
+def _seeds() -> dict[str, Player]:
+    """New seeds, one for each kind of valid seed."""
+    engine = RatingEngine()
+    engine.seed_provisional_rating("syn-a", D)
+    engine.seed_external_rating(
+        "syn-b", D, _import(4.25, reliability=72.5, evidence_reference="syn-ref")
+    )
+    engine.seed_external_rating("syn-c", MIXED, _import(3.75))
+    engine.seed_external_rating("syn-c", D, _import(4.5))
+    engine.link_account("syn-d", "syn-account-d")
+    engine.attach_external_id("syn-e", "syn-source-2", "syn-x1")
+    engine.attach_external_id("syn-e", "syn-source-1", "syn-x2")
+    engine.attach_external_id("syn-f", "syn-source-2", "syn-x3")
+    engine.link_account("syn-f", "syn-account-f")
+    engine.seed_provisional_rating("syn-f", RatingFormat.SINGLES)
+    engine.seed_external_rating(
+        "syn-f", MIXED, _import(4, reliability=60, external_player_id="syn-x4")
+    )
+    engine.seed_external_rating("syn-f", D, _import(3.9, reliability=0.0))
+    return {
+        "provisional": engine.player("syn-a"),
+        "external import": engine.player("syn-b"),
+        "category states": engine.player("syn-c"),
+        "account id": engine.player("syn-d"),
+        "external ids": engine.player("syn-e"),
+        "all combined": engine.player("syn-f"),
+        "derived category state": derived_seed("syn-g", _import(4.1), MIXED),
+    }
+
+
+def _fit_rows() -> list[Match]:
+    """New rows that rate every seed of _seeds, not in ledger order."""
+    return [
+        _match(
+            "syn-m3",
+            team_a=("syn-e", "syn-f"),
+            team_b=("syn-g", "syn-h"),
+            rating_format=MIXED,
+            games=[(11, 9)],
+        ),
+        _match("syn-m2", rating_format=MIXED, games=([4, 11],)),
+        _match(
+            "syn-m1",
+            games=[[11, 3]],
+            match_type=MatchType.SELF_REPORTED,
+            confirmed_by={"syn-a", "syn-c"},
+        ),
+        _match("syn-m0", played_on=BEFORE, games=[[7, 11]]),
+    ]
+
+
+def _exact(value: object) -> object:
+    """value with every type, dict order, and float.hex(), so equal forms are identical."""
+    if is_dataclass(value):
+        inside: object = [(f.name, _exact(getattr(value, f.name))) for f in fields(value)]
+    elif type(value) is dict:
+        inside = [(_exact(key), _exact(item)) for key, item in value.items()]
+    elif type(value) in (list, tuple):
+        inside = [_exact(item) for item in value]  # type: ignore[attr-defined]
+    else:
+        inside = value.hex() if type(value) is float else value
+    return type(value), inside
+
+
+def _inputs(rows: list[Match], seeds: list[Player]) -> object:
+    return [ledger_module._canonical(row) for row in rows], _exact(seeds)
+
+
+BAD_ROW = _match(sequence=-1)
+BAD_SEED = Player(" ")
+
+
+@pytest.mark.parametrize(
+    ("low", "rows", "seeds", "error", "message"),
+    [
+        (0, [BAD_ROW], [], ConfigError, "scale"),
+        (0, [], [BAD_SEED], ConfigError, "scale"),
+        (1, [BAD_ROW], [], InvalidMatchError, "sequence must be nonnegative"),
+        (1, [], [BAD_SEED], InvalidSeedError, "Seed player id must not be blank"),
+        (1, [BAD_ROW], [BAD_SEED], InvalidMatchError, "sequence must be nonnegative"),
+    ],
+    ids=["low, row", "low, seed", "row", "seed", "row, seed"],
+)
+def test_fit_scale_checks_the_first_trial_config_then_rows_then_seeds(
+    low: float, rows: list[Match], seeds: list[Player], error: type[Exception], message: str
+) -> None:
+    with pytest.raises(error, match=message):
+        fit_scale(rows, seeds, low=low)
+
+
+def test_no_trial_changes_the_next_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    original = evaluation_module._prequential
+    trials: list[tuple[Config, object, list[PrequentialPrediction]]] = []
+
+    def noted(
+        rows: list[Match], seeds: list[Player], *, cfg: Config, **options: object
+    ) -> list[PrequentialPrediction]:
+        before = _inputs(rows, seeds)
+        predictions = original(rows, seeds, cfg=cfg, **options)  # type: ignore[arg-type]
+        assert _inputs(rows, seeds) == before
+        trials.append((cfg, before, predictions))
+        return predictions
+
+    with monkeypatch.context() as patch:
+        patch.setattr(evaluation_module, "_prequential", noted)
+        fit_scale(_fit_rows(), _seeds().values(), burn_in_matches=0, tolerance=0.5)
+
+    assert len(trials) > 1
+    for cfg, inputs, predictions in trials:
+        assert inputs == trials[0][1]
+        alone = prequential_predictions(
+            _fit_rows(),
+            _seeds().values(),
+            cfg=cfg,
+            scoring=ScoringType.SIDE_OUT,
+            burn_in_matches=0,
+        )
+        assert len(alone) == len(_fit_rows())
+        assert _exact(predictions) == _exact(alone)
+    # The ledger moves every seed, so a trial that shared a state would show it.
+    engine = replay(_fit_rows(), _seeds().values(), as_of=LATER)
+    for seed in _seeds().values():
+        assert _exact(engine.player(seed.id)) != _exact(seed)
 
 
 # -- the unchecked private functions stay private ------------------------------------
