@@ -37,7 +37,7 @@ Also:
 
 `tests/test_refactor_parity_143.py` goes away. Its parts move to files named after what they protect:
 
-- `tests/pinned_ledger.py`: the shared synthetic ledger, seeds, configs, digests, and `_outcome`, imported as `helpers.py` is. Names that other files import lose their leading underscore.
+- `tests/pinned_ledger.py`: the shared synthetic ledger, seeds, configs, digests, and `outcome_of`, imported as `helpers.py` is. Names that other files import get public names (`outcome_of`, `digest_of`, `snapshot_digest`, `seeds_for`, `replay_pinned`), which differ from the local variables the moved tests already use.
 - `tests/test_match_check_order.py`: `VALIDATE_CASES`, `VALIDATE_EXPECTED`, and their test.
 - `tests/test_live_record_results.py`: `RECORD_EXPECTED` and its test.
 - `tests/test_evaluation_results.py`: `EVALUATION_EXPECTED` and its test.
