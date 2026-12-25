@@ -6,6 +6,10 @@ The engine is the reference implementation of the OPEN rating method. Its output
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-25
+
+**Ratings can change in this release.** Two rules for self-reported matches are stricter, for integrity: one repeat limit covers all doubles formats together, and a live engine counts repeats on both sides of a match's date ("Security" below). `parameter_fingerprint()` does not show either change, since no parameter changed. After upgrading, rebuild every rating with a full replay. A snapshot from 1.0.0 does not load.
+
 ### Added
 
 - `replay_with_updates(matches, seed_players, cfg=..., as_of=...)`, a full replay that also reports what each counted match did. It returns a `ReplayWithUpdates` with the `engine` that `replay` gives for the same arguments and `updates`, a tuple of `MatchUpdate` in ledger order. Each `MatchUpdate` has the match's expected and actual performance, team A's calibrated chance to win (None when the engine cannot give one), and a `PlayerUpdate` for each player: the rating before and after, the change, the reliability shown after the match, and whether the player was frozen. A counted category match gives its own update, and one for overall doubles when that counted too. The backend can work out peaks, rating changes, and upsets from these. See `docs/behavior.md`, "Per-match updates". `replay` and `record` are unchanged, and no `Config` field, fingerprint, or snapshot changes (issue #191).
@@ -297,7 +301,8 @@ The first dev release, published to TestPyPI.
 - First demonstration release of the `openpickleball-engine` package (`open_engine`), with no runtime dependencies, for Python 3.10 and later.
 - A basic match example in `examples/basic_match.py`.
 
-[Unreleased]: https://github.com/openpickleball/engine/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/openpickleball/engine/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/openpickleball/engine/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/openpickleball/engine/compare/v0.3.0.dev0...v1.0.0
 [0.3.0.dev0]: https://github.com/openpickleball/engine/compare/v0.1.0...v0.3.0.dev0
 [0.1.0]: https://github.com/openpickleball/engine/releases/tag/v0.1.0
