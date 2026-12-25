@@ -18,11 +18,11 @@ Domain skills: none applies. The change has no framework, UI, API, database, aut
 - Every real mapping is accepted as before: dict, `MappingProxyType`, `_FrozenMapping`, `UserDict`, a `Mapping` subclass, and a class registered with `Mapping.register`.
 - In `replay_info`, `config_version` and then `config_fingerprint` must be exactly a str, each checked just before its own comparison. Another type gives `SnapshotError` "must be a str". A str that differs keeps "must equal ...". The order of the checks stays.
 - When `other` only claims to be a `Config`, `Config.__eq__` does not read it and gives `NotImplemented`. So `Config == other` is False, with no error, unless `other` has its own `__eq__`, which Python then asks. A `weakref.proxy` of an equal `Config` still compares equal that way. A real `Config` subclass compares as before.
-- Every valid input keeps its result, and every other bad input keeps its error class, message, and order. One exception: a real mapping whose own `__class__` property raises is now accepted, since that property is no longer read.
+- Every valid input keeps its result, and every other bad input keeps its error class, message, and order. One exception: the mapping check and `==` no longer read an object's own `__class__` property, so an error that property raises no longer appears. A real mapping with such a property is accepted.
 - No signature, field, `Config` value, fingerprint, digest, or snapshot schema changes. `snapshot_version` stays 9.
 - The full suite passes on Python 3.11, 3.12, and 3.13.
 
-Intended changes in outcome, all listed in the changelog:
+Intended changes in outcome, listed in the changelog:
 
 - `weakref.proxy` of a mapping, or another wrapper that is not itself a mapping, was accepted by `Config(...)` and is now rejected. Pass the mapping itself, or a dict of it.
 - A str subclass equal to the header's label was accepted in `replay_info` and is now rejected, as it already is in the header and in `parameter_fingerprint`. JSON never gives one.
