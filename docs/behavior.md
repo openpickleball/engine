@@ -288,7 +288,7 @@ Authoritative ratings come from scheduled replays (see `Config.replay_interval_d
 
 ## Imported ratings and reliability display
 
-PlayerSummary.reliability is always OPEN-earned. An imported external reliability is shown separately, in PlayerSummary.imported_reliability, only while OPEN-earned reliability before the verified match cap (see [Reliability caps](#reliability-caps)) is below it and the carry limits in Config are not reached; otherwise that field is None. It is not carried before its capture date, measured at the same reference date as reliability (see [Reference dates](#reference-dates)), so an unplayed import captured after the last replay is not shown by default; replay rejects such seeds. An external reliability never sets OPEN RD: an imported seed's RD is always Config.external_seed_rd.
+PlayerSummary.reliability is always OPEN-earned. An imported external reliability is shown separately, in PlayerSummary.imported_reliability, only while it is higher than OPEN-earned reliability before the verified match cap (see [Reliability caps](#reliability-caps)), both as displayed (rounded to 1 place), and the import is within the carry limits in Config; otherwise that field is None. It is not carried before its capture date, measured at the same reference date as reliability (see [Reference dates](#reference-dates)), so an unplayed import captured after the last replay is not shown by default; replay rejects such seeds. An external reliability never sets OPEN RD: an imported seed's RD is always Config.external_seed_rd.
 
 ## Seed rules
 
@@ -602,17 +602,20 @@ cfg must be the Config the snapshot was taken under (default Config()): its vers
 The whole snapshot is validated before anything is built. All of these must hold:
 
 - Containers and keys: exactly a dict for every object and exactly a list or tuple for every list (another container type, a dict subclass included, is rejected), and exactly the schema's keys at every level.
-- snapshot_version is 9, dates are YYYY-MM-DD text, and format keys are RatingFormat values.
+- Text: every str, dict keys included, is exactly a str, not a subclass.
+- snapshot_version is exactly the int 9, and format keys are RatingFormat values.
+- Dates are YYYY-MM-DD text that names a real date. calculated_as_of and a state's last_played, rd_as_of, and initial_source_date can also be null.
 - Ids are non-blank strs with no repeated player or match id (ids, external_ids sources and ids, and provenance strs exactly str, not a subclass).
-- Ratings are within min_rating and max_rating, RD within rd_min and rd_max, and an imported reliability between 0 and 100.
-- Counts are nonnegative ints no larger than `2**63 - 1`. An int or float subclass where a number is allowed, or an int subclass for a count, is checked and stored as the plain int or float of its own value, except net_rating_created, which must be exactly a float.
+- Numbers are ints or finite floats, never a bool. Ratings are within min_rating and max_rating, RD within rd_min and rd_max, and an imported reliability is null or between 0 and 100.
+- Counts are nonnegative ints, never a bool, no larger than `2**63 - 1`. An int or float subclass where a number is allowed, or an int subclass for a count, is checked and stored as the plain int or float of its own value, except net_rating_created, which must be exactly a float.
 - resumable is exactly a bool, and false without a replay.
 - replay_info is present exactly when calculated_as_of is and consistent with it:
+  - Its as_of equals calculated_as_of.
   - Its config_version and config_fingerprint are each exactly a str equal to the snapshot's.
   - Its params_version is null or exactly a str equal to cfg's, and its parameter_fingerprint exactly a str equal to cfg's.
   - Its matches_counted is no more than its matches_considered.
   - Its net_rating_created has a finite float, not a negative zero, for every RatingFormat, so a resume continues from the exact value a full replay had. It is 0.0 for every format when matches_counted is 0 and for a format in which no player has a played state.
-- Self-reported matchups are of two disjoint teams of the format's size, each with at least one date, and none repeats.
+- Self-reported matchups each have a RatingFormat value as rating_format, two disjoint teams of the format's size with no repeated player, and at least one date, and no matchup repeats.
 - Content keys and ledger digests are 64 lowercase hex characters, and content keys each name a different processed match id.
 - Possible duplicates each name another match that is a content_keys value, and their own id is not one. A possible duplicate id is a processed match id under the default config and is not one under reject_content_duplicates. In a resumable snapshot it is a ledger_digests id under either config, since a replay records a copy only for a row it considered; a live snapshot can hold a rejected id that no replay saw.
 - Reserved match ids have no repeats and none is in processed_match_ids. In a resumable snapshot each is a ledger_digests id. Every possible_duplicates key is a reserved id under reject_content_duplicates.
