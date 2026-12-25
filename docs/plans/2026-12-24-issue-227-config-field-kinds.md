@@ -92,7 +92,7 @@ Pull request 2:
 
 - A field in a table it was not in, or a table in another order, would change a check or which error comes first. A comparison over every pair of fields covers both.
 - A field marked as a label skips `parameter_fingerprint()`, and a field of a kind with its own step gets no check without more code. A test ties each of those kinds to the fields its steps name.
-- A test that patches a private name in the wrong module would pass without testing anything. In the second pull request each patched test is run with its patch broken, and must fail.
+- A test that patches a private name in the wrong module would pass without testing anything. In the second pull request each patched test is run twice with its patch broken: pointed at `_config.py`, and storing under a name nothing reads. It must fail. Three tests check that something does not happen: `test_a_none_config_is_not_rebuilt`, `test_player_summary_does_not_rebuild_the_config`, and `test_an_earlier_fingerprint_of_another_label_gets_no_advice`. They pass when a patch has no effect, so each one is also run with the engine changed to do that thing, and must fail.
 
 ## Proof
 
