@@ -22,7 +22,7 @@ Also:
 
 - `tests/test_refactor_parity_143.py`: 5,333 lines, 645 tests, about 6.5 s in one process. The suite: 8,406 tests, 13.8 s with 20 workers, 85 s in one process.
 - 150 mutants of `_check_resumable`, `_check_resumable_dates`, `_check_rejection_key`, `_snap_seed_sensitive_rejections`, `_names_category_match`, and `_baseline_date`, plus one unchanged control. 118 change one condition, call, or loop. 32 swap the order of two checks, two of them in `_read_snapshot` and one in `_snap_object`, whose order the table also pins. The whole suite ran on each, with `PYTHONHASHSEED=0`.
-- Two swaps were added to the set after review: `rating_format` with `players` that is not a list, and a key that is not a str with a missing key. The set is then 152 mutants and one control, 34 of them swaps. The counts below are of the first 150. The pull request gives the before and after results of these two.
+- Ten swaps (151 to 160) were added to the set after review, for neighbors that the first pair list missed. The set is then 160 mutants and one control, 42 of them swaps. The counts below are of the first 150. The pull request gives the before and after results of these ten.
 - The suite catches 125 of the 150. 19 of them are caught by the snapshot table alone: 16 swaps, both `opponents` entries of the two date passes, and the opponents test of `_names_category_match`.
 - 25 are caught by nothing. Eight cannot change an outcome, or another check rejects the same input:
   - the self-reported log date after `calculated_as_of`: `_check_log_players` needs a named player whose own state has a date at least as late, and that state fails first;
@@ -54,6 +54,8 @@ The new snapshot file has a small ledger of its own, written by hand, so each ed
 
 An edit that fails to apply is an error, not a skip. The good snapshot itself must load and resume, which one test checks.
 
+The rule for the pairs: each check is paired with every check that can come next. That is both checks when the next value can fail in two ways, and, at the end of a loop body, the first check of the next iteration (state, player, or rejection entry). A check that ends the read of an entry is followed by the next entry's first check. A loop that runs zero times, or a block that is skipped, adds no pair of its own, since the pairs through it already fix the order of the checks on either side.
+
 Pairs, in the order of the code. "Other player" and "other entry" mean the loser sits later in the snapshot order, or earlier where the test must show that a whole pass comes first.
 
 `_read_snapshot`: a reserved id fault before a rejection entry fault; a rejection entry fault before a resumable date fault.
@@ -67,39 +69,53 @@ Pairs, in the order of the code. "Other player" and "other entry" mean the loser
 5. `inherited_live_updates`, then a partner date (the same state)
 6. a partner date, then an opponent date
 7. an earlier player's state date, then a later player's missing `ledger_player_ids` entry
-8. an earlier state's opponent date, then a later state's `last_played` (one player)
+8. the opponent date of an earlier player's last state, then a later player's missing `ledger_player_ids` entry
+9. an earlier state's opponent date, then the next state's `initial_source_date` (one player)
+10. an earlier state's opponent date, then a later state's `last_played` (one player)
 
 A self-reported log date has no pair: a log date after `calculated_as_of` loads only when a named player's own state has a date at least as late, and that state fails first, so the log break alone can never give its own error. A single case shows that the state is reported, not the log.
 
 `_check_resumable`:
 
-1. a later player's date after `calculated_as_of`, then an earlier player's `last_played` on `initial_source_date`
-2. `last_played` on or before `initial_source_date`, then a partner on or before it
-3. a partner, then an opponent, on or before it
-4. a later player's date before `initial_source_date`, then an earlier player's `live_updates_since_replay`
-5. `live_updates_since_replay`, then `matches_considered`
-6. `matches_considered`, then `matches_counted`
-7. `matches_counted`, then a processed id with no digest
+1. a null `calculated_as_of`, then a player missing from `ledger_player_ids`
+2. a later player's date after `calculated_as_of`, then an earlier player's `last_played` on `initial_source_date`; also with the opponent date of the last player's last state as the first of the two
+3. `last_played` on or before `initial_source_date`, then a partner on or before it
+4. a partner, then an opponent, on or before it
+5. an opponent on or before it, then the next state's `last_played` (one player), and then a later player's; also from an earlier player's last state to the next player's first one
+6. a later player's `last_played` on `initial_source_date`, then an earlier player's `live_updates_since_replay`; also with the last player's opponent as the first of the two
+7. `live_updates_since_replay` in a later format of an earlier player, then in an earlier format of a later player
+8. `live_updates_since_replay`, then `matches_considered`
+9. `matches_considered`, then `matches_counted`
+10. `matches_counted`, then a processed id with no digest
 
 `_snap_seed_sensitive_rejections` and `_check_rejection_key`:
 
 1. a blank key, then an entry that is not an object (one entry)
-2. a key that is not a str, then a missing key
-3. a missing key, then an unknown key
-4. an unknown key, then `rating_format`
-5. `rating_format`, then `players` that is not a list
-6. `rating_format`, then a blank player id
-7. a blank player id, then the player count
-8. the player count, then the player order
-9. the player order, then a key in neither id set
-10. processed key: the format, then `category_feeds_parent`
-11. processed key: `category_feeds_parent`, then a player not in `players`
-12. processed key: a player not in `players`, then no matching category state
-13. a key fault, then a player with no dated baseline
-14. no dated baseline, then a player not in `ledger_player_ids`
-15. an earlier entry's `ledger_player_ids` fault, then a later entry's fault
+2. a blank key, then an entry with a key that is not a str
+3. an entry that is not an object, then the next entry's blank key
+4. a key that is not a str, then a missing key
+5. a missing key, then an unknown key
+6. an unknown key, then `rating_format`
+7. `rating_format`, then `players` that is not a list
+8. `rating_format`, then a blank player id
+9. a blank player id, then the player count
+10. the player count, then the player order
+11. the player order, then a key in neither id set
+12. processed key: the format, then `category_feeds_parent`
+13. processed key: `category_feeds_parent`, then a player not in `players`
+14. processed key: a player not in `players`, then no matching category state
+15. the last key check of each branch (no matching category state, a possible duplicate, a key in neither id set), then a player with no dated baseline
+16. a possible duplicate, then a player not in `ledger_player_ids`
+17. no dated baseline, then a player not in `ledger_player_ids`
+18. an earlier entry's `ledger_player_ids` fault, then the next entry's blank key
+19. an earlier entry's `ledger_player_ids` fault, then the next entry's `rating_format`
 
-A check that ends the read of a value has no pair with a check of what that value holds, since no input fails both: an entry that is "not an object" has no keys, and `players` that is "not a list" has no blank id. So `rating_format` gets a pair with each of the two `players` checks. The docstring says so. A reserved key that is a possible duplicate is in a branch of its own, so it gets a pair with the check after it (`ledger_player_ids`, under a config whose partner gap rule turns off the baseline check).
+A check that ends the read of a value has no pair with a check of what that value holds, since no input fails both: an entry that is "not an object" has no keys, and `players` that is "not a list" has no blank id. So `rating_format` gets a pair with each of the two `players` checks. The docstring says so.
+
+Neighbors left out:
+
+- The player order, then the first key check of the processed or reserved branch of `_check_rejection_key`, and `players` that is not a list, then any key check. That call is one statement after the players are read, so only a check copied out of the helper could come first.
+- Two faults of one check in a loop over ids (contact dates in `_check_resumable_dates`, blank ids, and the named players): both sides are the same check. The loops that sort have single cases below.
 
 Two breaks need their own config: a processed key without `category_feeds_parent`, and a reserved key that is a possible duplicate. Their pairs run under that config. In the pairs with the first one, the other break is shown to fail alone under the default config, since without the feed every processed doubles key fails that check first.
 
@@ -136,6 +152,6 @@ The files in Design, and this plan. `CLAUDE.md`, `docs/parameters.md`, and the o
 ## Proof
 
 - The gate, on Python 3.11, 3.12, and 3.13.
-- The same 150 mutants and the two added after review, whole suite on each. All 125 of the 150 caught before must still be caught, and the 17 that can be covered must be caught too.
+- The same 150 mutants and the ten added after review, whole suite on each. All 125 of the 150 caught before must still be caught, and the 17 that can be covered must be caught too.
 - The comparison of the moved values.
 - Test counts and run times before and after.

@@ -4,19 +4,21 @@ The order of from_snapshot's resumable, seed-sensitive rejection, and key checks
 Issue #143 split _check_resumable and _snap_seed_sensitive_rejections into
 helpers with no behavior change, and these tests keep their checks in the same
 order. Each entry of BREAKS edits a good snapshot so that one check fails, and
-holds a part of that check's message. Each entry of PAIRS names two breaks, the
-one that must be reported first. test_a_break_alone_gives_its_own_error shows
-that both breaks of a pair are real, so a pair cannot pass because one of its
-edits did nothing.
+holds a part of that check's message. Each break is also tested alone, so a
+pair cannot pass because one of its edits did nothing.
 
-Some neighbors have no pair:
+Each entry of PAIRS names two breaks, the one that must be reported first. The
+rule for the list: pair each check with every check that can come next. That is
+both checks when the next value can fail in two ways, and, at the end of a loop
+body, the first check of the next state, player, or rejection entry. The plan of
+issue #226 names the few neighbors left out. These cannot have a pair:
 
 - A value of the wrong type or shape ends the read of that value, so nothing
   fails that check and a check of what the value holds. An entry that is not an
   object has no keys, and players that are not a list have no blank id.
 - A self-reported log date after calculated_as_of needs a named player whose own
-  state has a date at least as late, and that state fails first. So the log
-  check is never the one reported, and a test of its own shows that.
+  state has a date at least as late, and that state fails first. A test of its
+  own shows that the state is reported.
 - A key is processed, reserved, or neither, so the checks of one kind of key
   never meet those of another.
 
@@ -65,9 +67,7 @@ SEEDS = {DOUBLES: ("ann", "bob", "cal", "dot", "jon"), SINGLES: ("ivy", "jon")}
 CONFIGS = {
     "default": Config(),
     "no feed": Config(category_feeds_parent=False),
-    # The gap is too wide to reject a match here. It turns off the baseline
-    # check, so the ledger_player_ids check comes right after the key checks.
-    "reject copies": Config(reject_content_duplicates=True, max_doubles_partner_gap=5.0),
+    "reject copies": Config(reject_content_duplicates=True),
 }
 
 
@@ -108,10 +108,8 @@ def good_snapshot(cfg_name: str = "default") -> Snap:
     return copy.deepcopy(_replayed(cfg_name))
 
 
-def check_error(
-    snap: Snap, message: str, cfg_name: str = "default", other: str | None = None
-) -> None:
-    """from_snapshot and resume both raise SnapshotError with message in it, and without other."""
+def check_error(snap: Snap, message: str, cfg_name: str = "default", *absent: str) -> None:
+    """from_snapshot and resume both raise SnapshotError with message, and none of absent, in it."""
     cfg, later = CONFIGS[cfg_name], AS_OF + timedelta(days=5)
     for read in (
         lambda: RatingEngine.from_snapshot(snap, cfg),
@@ -120,7 +118,7 @@ def check_error(
         with pytest.raises(SnapshotError) as raised:
             read()
         assert message in str(raised.value)
-        assert other is None or other not in str(raised.value)
+        assert not any(text in str(raised.value) for text in absent)
 
 
 def state_of(snap: Snap, player: str, fmt: str) -> dict[str, Any]:
@@ -160,17 +158,14 @@ def undigest(snap: Snap) -> None:
     snap["replay_info"]["matches_considered"] -= 1
 
 
-def first_key(snap: Snap) -> str:
-    key: str = next(iter(snap["seed_sensitive_rejections"]))
-    return key
-
-
-def rekey(new_key: str) -> Edit:
-    """Move the first rejection entry (frozen-1) to another key, still first."""
+def replace_entry(key: str | None = None, value: object = None, position: int = 0) -> Edit:
+    """Give a rejection entry, the first one by default, another key or value in its place."""
 
     def edit(snap: Snap) -> None:
-        first, *rest = snap["seed_sensitive_rejections"].values()
-        snap["seed_sensitive_rejections"] = {new_key: first, "frozen-2": rest[0]}
+        entries = list(snap["seed_sensitive_rejections"].items())
+        old_key, old_value = entries[position]
+        entries[position] = (key or old_key, old_value if value is None else value)
+        snap["seed_sensitive_rejections"] = dict(entries)
 
     return edit
 
@@ -239,6 +234,7 @@ def unlisted_player(player: str) -> Break:
 
 
 FIRST = "snapshot.seed_sensitive_rejections['frozen-1']"
+BLANK_KEY = "seed_sensitive_rejections has a key that is not a non-blank str"
 COUNTED = "snapshot.seed_sensitive_rejections['doubles-2']"
 
 BREAKS: dict[str, Break] = {
@@ -247,12 +243,20 @@ BREAKS: dict[str, Break] = {
         lambda snap: snap["reserved_match_ids"].append("stray"),
         "snapshot.reserved_match_ids names 'stray', which is not in ledger_digests",
     ),
+    # _check_resumable, before its passes
+    "no calculated_as_of": Break(
+        lambda snap: snap.update(calculated_as_of=None, replay_info=None),
+        "snapshot.resumable must be false when calculated_as_of is null",
+    ),
     # _check_resumable_dates
     "ivy unlisted": unlisted_player("ivy"),
     "hal unlisted": unlisted_player("hal"),
     "ivy source date late": late("ivy", "singles", "initial_source_date"),
     "ivy last_played late": late("ivy", "singles", "last_played"),
     "ivy rd_as_of late": late("ivy", "singles", "rd_as_of"),
+    "ann doubles opponent late": late("ann", "doubles", "opponents", "cal"),
+    "ann mixed source date late": late("ann", "mixed_doubles", "initial_source_date"),
+    "jon opponent late": late("jon", "singles", "opponents", "ivy"),
     "eve doubles opponent late": late("eve", "doubles", "opponents", "gus"),
     "eve mixed last_played late": late("eve", "mixed_doubles", "last_played"),
     "eve mixed rd_as_of late": late("eve", "mixed_doubles", "rd_as_of"),
@@ -267,75 +271,69 @@ BREAKS: dict[str, Break] = {
     "ann partner on seed": on_seed("ann", "doubles", "partners", "bob"),
     "ann opponent on seed": on_seed("ann", "doubles", "opponents", "cal"),
     "ivy last_played on seed": on_seed("ivy", "singles"),
+    "ann mixed last_played on seed": on_seed("ann", "mixed_doubles"),
+    "ann mixed opponent on seed": on_seed("ann", "mixed_doubles", "opponents", "eve"),
+    "bob last_played on seed": on_seed("bob", "doubles"),
+    "jon opponent on seed": on_seed("jon", "singles", "opponents", "ivy"),
     "ann live": live("ann", "doubles"),
-    "considered": Break(
-        add_to_info("matches_considered", 1), "matches_considered must equal the number of"
-    ),
-    "counted": Break(
-        add_to_info("matches_counted", -1), "matches_counted must equal the number of"
-    ),
-    "undigested": Break(
-        undigest, "processed_match_ids names 'doubles-2', which is not in ledger_digests"
-    ),
+    "ann mixed live": live("ann", "mixed_doubles"),
+    "eve live": live("eve", "doubles"),
+    "considered": Break(add_to_info("matches_considered", 1), "matches_considered must equal"),
+    "counted": Break(add_to_info("matches_counted", -1), "matches_counted must equal"),
+    "undigested": Break(undigest, "processed_match_ids names 'doubles-2', which is not in"),
     # _snap_seed_sensitive_rejections, on the first entry
-    "blank key": Break(rekey(" "), "seed_sensitive_rejections has a key that is not a non-blank"),
-    "entry not an object": Break(
-        lambda snap: snap["seed_sensitive_rejections"].update({first_key(snap): []}),
-        f"{FIRST} must be an object",
-    ),
+    "blank key": Break(replace_entry(" "), BLANK_KEY),
+    "entry not an object": Break(replace_entry(value=[]), f"{FIRST} must be an object"),
     "key not a str": Break(
         in_entry(lambda entry: entry.update({5: 1})), f"{FIRST} has a key that is not a str: int"
     ),
     "missing key": Break(
-        in_entry(lambda entry: entry.pop("players")), f"{FIRST}: missing key 'players'"
+        in_entry(lambda entry: entry.pop("players")), "'frozen-1']: missing key 'players'"
     ),
     "unknown key": Break(set_entry(zz=1), f"{FIRST}: unknown key 'zz'"),
-    "rating_format": Break(
-        set_entry(rating_format="triples"),
-        f"{FIRST}.rating_format must be a RatingFormat value",
-    ),
+    "rating_format": Break(set_entry(rating_format="triples"), f"{FIRST}.rating_format must be"),
     "players not a list": Break(set_entry(players="ann"), f"{FIRST}.players must be a list"),
     "blank player": Break(name_player(0, " "), f"{FIRST}.players[0] must be a non-blank str"),
     "player count": Break(
-        in_entry(lambda entry: entry["players"].pop()), f"{FIRST}.players must name 4 players"
+        in_entry(lambda entry: entry["players"].pop()), "'frozen-1'].players must name 4"
     ),
     "player order": Break(
-        both(name_player(0, "bob"), name_player(1, "ann")),
-        ".players must be sorted with no repeats",
+        both(name_player(0, "bob"), name_player(1, "ann")), ".players must be sorted"
     ),
     # _check_rejection_key
-    "key in neither set": Break(
-        rekey("nowhere"), "seed_sensitive_rejections has key 'nowhere', which is in neither"
-    ),
+    "key in neither set": Break(replace_entry("nowhere"), "has key 'nowhere', which is in neither"),
     "processed key of a singles entry": Break(
-        both(rekey("doubles-2"), set_entry(rating_format="singles", players=["ann", "bob"])),
+        both(
+            replace_entry("doubles-2"), set_entry(rating_format="singles", players=["ann", "bob"])
+        ),
         f"{COUNTED} is a processed match id, so its rating_format must be doubles",
     ),
     "processed key without the feed": Break(
-        rekey("doubles-2"),
+        replace_entry("doubles-2"),
         f"{COUNTED} is a processed match id, which needs category_feeds_parent",
         "no feed",
     ),
     "processed key with an unknown player": Break(
-        both(rekey("doubles-2"), name_player(3, "zed")),
+        both(replace_entry("doubles-2"), name_player(3, "zed")),
         f"{COUNTED}.players names 'zed', which is not in players",
     ),
     # ann and bob were mixed partners, but not against cal and dot.
     "processed key with no category match": Break(
-        rekey("doubles-2"), f"{COUNTED} names no player with a played category state"
+        replace_entry("doubles-2"), f"{COUNTED} names no player with a played category state"
     ),
     "reserved key of a copy": Break(
-        rekey("doubles-1-copy"),
+        replace_entry("doubles-1-copy"),
         "seed_sensitive_rejections['doubles-1-copy'] is a possible_duplicates key",
         "reject copies",
     ),
     # _snap_seed_sensitive_rejections, after the key
     "player with no baseline": Break(
-        name_player(3, "eve"), ".players names 'eve', which has no dated doubles baseline"
+        name_player(3, "eve"), "names 'eve', which has no dated doubles"
     ),
     "named player unlisted": Break(
-        unlist("ann"), ".players names 'ann', which is not in ledger_player_ids"
+        unlist("ann"), ".players names 'ann', which is not in ledger_player"
     ),
+    "later entry blank key": Break(replace_entry(" ", position=1), BLANK_KEY),
     "later entry rating_format": Break(
         set_entry(1, rating_format="triples"),
         "seed_sensitive_rejections['frozen-2'].rating_format must be a RatingFormat value",
@@ -347,7 +345,8 @@ PAIRS: list[tuple[str, str]] = [
     # _read_snapshot
     ("reserved id has no digest", "missing key"),
     ("missing key", "ivy source date late"),
-    # _check_resumable_dates: one state, then across players and states
+    # _check_resumable_dates: one state, then the next state, player, and pass
+    ("no calculated_as_of", "ivy unlisted"),
     ("ivy unlisted", "ivy source date late"),
     ("ivy source date late", "ivy last_played late"),
     ("ivy last_played late", "ivy rd_as_of late"),
@@ -355,17 +354,27 @@ PAIRS: list[tuple[str, str]] = [
     ("eve mixed inherits", "eve mixed partner late"),
     ("eve mixed partner late", "eve mixed opponent late"),
     ("eve mixed last_played late", "hal unlisted"),
+    ("eve mixed opponent late", "hal unlisted"),
+    ("ann doubles opponent late", "ann mixed source date late"),
     ("eve doubles opponent late", "eve mixed last_played late"),
     # _check_resumable: a later player's fault in one pass, an earlier player's in the next
     ("ivy rd_as_of late", "ann last_played on seed"),
+    ("jon opponent late", "ann last_played on seed"),
     ("ann last_played on seed", "ann partner on seed"),
     ("ann partner on seed", "ann opponent on seed"),
+    ("ann opponent on seed", "ann mixed last_played on seed"),
+    ("ann opponent on seed", "ivy last_played on seed"),
+    ("ann mixed opponent on seed", "bob last_played on seed"),
     ("ivy last_played on seed", "ann live"),
+    ("jon opponent on seed", "ann live"),
+    ("ann mixed live", "eve live"),
     ("ann live", "considered"),
     ("considered", "counted"),
     ("counted", "undigested"),
     # _snap_seed_sensitive_rejections and _check_rejection_key
     ("blank key", "entry not an object"),
+    ("blank key", "key not a str"),
+    ("entry not an object", "later entry blank key"),
     ("key not a str", "missing key"),
     ("missing key", "unknown key"),
     ("unknown key", "rating_format"),
@@ -378,8 +387,11 @@ PAIRS: list[tuple[str, str]] = [
     ("processed key without the feed", "processed key with an unknown player"),
     ("processed key with an unknown player", "processed key with no category match"),
     ("key in neither set", "player with no baseline"),
+    ("processed key with no category match", "player with no baseline"),
+    ("reserved key of a copy", "player with no baseline"),
     ("reserved key of a copy", "named player unlisted"),
     ("player with no baseline", "named player unlisted"),
+    ("named player unlisted", "later entry blank key"),
     ("named player unlisted", "later entry rating_format"),
 ]
 
@@ -416,7 +428,7 @@ def test_the_earlier_check_is_reported(first: str, second: str) -> None:
     both(loser.edit, winner.edit)(swapped)
     assert snap == swapped  # neither edit undoes the other
     for broken in (snap, swapped):
-        check_error(broken, winner.message, cfg_name, other=loser.message)
+        check_error(broken, winner.message, cfg_name, loser.message)
 
 
 def test_a_late_log_date_is_reported_at_the_state_it_needs() -> None:
@@ -466,14 +478,14 @@ def test_the_first_undigested_match_is_reported() -> None:
     check_error(snap, "processed_match_ids names 'counted-00', which is not in ledger_digests")
 
 
-@pytest.mark.parametrize(("player", "skipped"), [("ivy", "no date"), ("jon", "not played")])
-def test_a_dated_state_is_checked_after_a_skipped_one(player: str, skipped: str) -> None:
+@pytest.mark.parametrize(("player", "played", "seeded"), [("ivy", 1, None), ("jon", 0, ON_SEED)])
+def test_a_dated_state_is_checked_after_a_skipped_one(
+    player: str, played: int, seeded: str | None
+) -> None:
+    """The pass skips a doubles state that has no date (ivy) or is not played (jon)."""
     snap = good_snapshot()
     doubles = state_of(snap, player, "doubles")
-    if skipped == "no date":
-        assert doubles["matches_played"] and doubles["initial_source_date"] is None
-    else:
-        assert not doubles["matches_played"] and doubles["initial_source_date"] == ON_SEED
+    assert (doubles["matches_played"], doubles["initial_source_date"]) == (played, seeded)
     on_seed(player, "singles").edit(snap)
     check_error(snap, on_seed(player, "singles").message)
 
