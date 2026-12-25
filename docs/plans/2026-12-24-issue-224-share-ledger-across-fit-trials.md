@@ -20,7 +20,7 @@ Also: a "Changed" changelog entry that says only the speed changes.
 
 `_prequential` does two jobs today: it checks and orders its inputs, then predicts. Split them.
 
-- `_checked_inputs(rows, seeds, cfg)` replaces `_check_prequential_seeds`. It runs `_ledger(rows)`, then the seed checks on a scratch engine and the seed date check, exactly in today's order. It returns the ordered rows and `list(scratch.players.values())`.
+- `_checked_inputs(rows, seeds, cfg)` replaces `_check_prequential_seeds`. It runs `_ledger(rows)`, then the seed checks on a scratch engine and the seed date check, exactly in today's order. The date check reads the scratch engine's copy of the seed, the one that is returned. It returns the ordered rows and `list(scratch.players.values())`.
 - `_prequential(ordered, seeds, *, cfg, ...)` takes what `_checked_inputs` returned, adds the seeds to its engine, and predicts. It no longer calls `_ledger`, no longer builds a scratch engine, and no longer copies its two lists.
 - `prequential_predictions`, `evaluate`, and `fit_win_calibration` build the checked config, then call one after the other.
 - `fit_scale` builds the config at scale `low` first, then calls `_checked_inputs` once with it, then searches. Each trial calls `_prequential` with the same rows and seeds. A small local `trial_config(scale)` builds a trial's config in both places.
@@ -69,7 +69,7 @@ No docs change: `docs/model.md` and `docs/behavior.md` describe results, not whe
 
 In `tests/test_rows_checked_once.py`, with synthetic ids only:
 
-- Error order: a `low` of 0 with an invalid row, and with an invalid seed, raises `ConfigError`. A valid `low` with an invalid row raises `InvalidMatchError`, and with an invalid seed raises `InvalidSeedError`.
+- Error order: a `low` of 0 with an invalid row, and with an invalid seed, raises `ConfigError`. A valid `low` with an invalid row raises `InvalidMatchError`, and with an invalid seed raises `InvalidSeedError`. For `fit_scale` and `fit_win_calibration`, a `low` above `high` or a `tolerance` of 0 raises `EvaluationError` before an invalid row or seed does.
 - Seeds: for each kind of valid seed (provisional, an external import with a carried reliability, category states, an account id, external ids), the copy `_checked_inputs` returns goes through `_add_seed` again and gives a player equal in every field, type, and dict order to adding the original seed.
 - One check: `evaluate`, `fit_win_calibration`, and `fit_scale` check each row once, counted as the existing test does. `fit_scale` also runs more than one trial.
 - Same inputs for every trial: when the given rows (a `games` list, a `confirmed_by` set) and seeds (a rating, the ratings dict) change after the first trial, the fit equals the fit of unchanged inputs. The test makes the change from a wrapper around `_prequential`.

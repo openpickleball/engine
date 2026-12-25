@@ -232,7 +232,8 @@ def _checked_inputs(
     for player in seeds:
         scratch._add_seed(player, held)
         if completed:
-            _check_seed_date(player, completed[-1].played_on, "the last completed ledger match")
+            stored = scratch.players[player.id]
+            _check_seed_date(stored, completed[-1].played_on, "the last completed ledger match")
     # The scratch engine records nothing, so its players are still the seeds,
     # in input order.
     return ordered, list(scratch.players.values())

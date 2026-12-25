@@ -27,6 +27,7 @@ from helpers import derived_seed
 from open_engine import (
     Config,
     ConfigError,
+    EvaluationError,
     ExternalRatingSnapshot,
     GameFormat,
     InvalidMatchError,
@@ -746,6 +747,22 @@ def test_fit_scale_checks_the_first_trial_config_then_rows_then_seeds(
 ) -> None:
     with pytest.raises(error, match=message):
         fit_scale(rows, seeds, low=low)
+
+
+@pytest.mark.parametrize("fit", [fit_scale, fit_win_calibration])
+@pytest.mark.parametrize(
+    ("search", "message"),
+    [
+        ({"low": 3.0, "high": 0.5}, "low must be less than high"),
+        ({"tolerance": 0}, "tolerance must be finite and greater than 0"),
+    ],
+    ids=["low above high", "tolerance 0"],
+)
+def test_a_fit_checks_its_search_arguments_before_rows_and_seeds(
+    fit: Callable[..., object], search: dict[str, float], message: str
+) -> None:
+    with pytest.raises(EvaluationError, match=message):
+        fit([BAD_ROW], [BAD_SEED], **search)
 
 
 def test_no_trial_changes_the_next_one(monkeypatch: pytest.MonkeyPatch) -> None:
