@@ -1,6 +1,6 @@
 # Plan: Check mappings and snapshot labels by their real type (refs #227)
 
-Risk tier: High, since it changes input checks (hard rule 7 in `CLAUDE.md`). The diff is small.
+Risk tier: High, since it changes input checks. The diff is small.
 
 Domain skills: none applies. The change has no framework, UI, API, database, authentication, payments, or email code. The implementer uses test-driven development.
 
@@ -18,7 +18,7 @@ Domain skills: none applies. The change has no framework, UI, API, database, aut
 - Every real mapping is accepted as before: dict, `MappingProxyType`, `_FrozenMapping`, `UserDict`, a `Mapping` subclass, and a class registered with `Mapping.register`.
 - In `replay_info`, `config_version` and then `config_fingerprint` must be exactly a str, each checked just before its own comparison. Another type gives `SnapshotError` "must be a str". A str that differs keeps "must equal ...". The order of the checks stays.
 - When `other` only claims to be a `Config`, `Config.__eq__` does not read it and gives `NotImplemented`. So `Config == other` is False, with no error, unless `other` has its own `__eq__`, which Python then asks. A `weakref.proxy` of an equal `Config` still compares equal that way. A real `Config` subclass compares as before.
-- Every valid input keeps its result, and every other bad input keeps its error class, message, and order.
+- Every valid input keeps its result, and every other bad input keeps its error class, message, and order. One exception: a real mapping whose own `__class__` property raises is now accepted, since that property is no longer read.
 - No signature, field, `Config` value, fingerprint, digest, or snapshot schema changes. `snapshot_version` stays 9.
 - The full suite passes on Python 3.11, 3.12, and 3.13.
 
@@ -26,7 +26,8 @@ Intended changes in outcome, all listed in the changelog:
 
 - `weakref.proxy` of a mapping, or another wrapper that is not itself a mapping, was accepted by `Config(...)` and is now rejected. Pass the mapping itself, or a dict of it.
 - A str subclass equal to the header's label was accepted in `replay_info` and is now rejected, as it already is in the header and in `parameter_fingerprint`. JSON never gives one.
-- The message for a wrong type in those two labels.
+- A value of any other type in those two labels now always raises, with the message "must be a str" and not "must equal ...".
+- `==` between a `Config` and an object that only claims to be one could raise `AttributeError` or compare equal. It is now False unless the object's own `__eq__` says otherwise.
 
 ## Files that change
 
@@ -39,7 +40,7 @@ Intended changes in outcome, all listed in the changelog:
 - `docs/behavior.md`: the mapping rule in "Config validation", and the two labels in the `from_snapshot` checks.
 - `CHANGELOG.md`: an entry under "Fixed".
 
-Checked and left as they are: `allowed_game_formats` and its pairs, `from_dict`, `from_parameter_set`, seeds, matches, game formats, and the header labels already test the real type. `norm()` and the range checks in `_config.py` read values that `Config` has already stored in its own types. `_ledger.py` reads validated rows. `_config_enum_key` already raises `ConfigError` for such a key, so a change there would only change a message. `ReplayInfo` is an output dataclass, which is not an input ("Input types").
+Checked and left as they are: `allowed_game_formats` and its pairs, `from_dict`, `from_parameter_set`, seeds, matches, game formats, and the header labels already test the real type. `norm()` and the range checks in `_config.py` read values that `Config` has already stored in its own types. `_ledger.py` reads validated rows. `_config_enum_key` stays as it is: a change there is out of scope. `ReplayInfo` is an output dataclass, which is not an input ("Input types").
 
 ## Order of work
 
@@ -56,7 +57,7 @@ Checked and left as they are: `allowed_game_formats` and its pairs, `from_dict`,
 
 ## Proof
 
-`tests/test_real_type_checks.py` covers each criterion above, for each mapping field and each label. It also pins the accepted mappings, the order of the label checks, and that no code of a rejected mapping runs. The cases for rejected objects fail without the fix. No test pins a fingerprint or a whole snapshot digest.
+`tests/test_real_type_checks.py` covers each criterion above, for each mapping field and each label. It also pins the accepted mappings, the order of the label checks, that none of a rejected mapping's own methods or properties run, and that `==` still asks the other object's own `__eq__`. The cases for rejected objects fail without the fix. No test pins a fingerprint or a whole snapshot digest.
 
 The comparison with `main` at e63b06a repeats the scripts used for the earlier pull requests of this issue: configs, evaluation, error order, replays, resumes, snapshots, digests, and bad matches at every entry point. A new script adds every kind of real mapping, other wrong types in each mapping field, and wrong values in every `replay_info` field, alone and in pairs. Outcomes must match exactly, except those listed as intended.
 

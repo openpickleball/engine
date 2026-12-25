@@ -28,6 +28,7 @@ from open_engine import (
     SnapshotError,
     replay,
 )
+from open_engine._config import _CONFIG_MAPPING_FIELDS
 from open_engine.engine import _FrozenMapping
 
 AS_OF = date(2026, 11, 1)
@@ -41,12 +42,6 @@ LEDGER = [
         RatingFormat.DOUBLES,
     )
 ]
-MAPPING_FIELDS = (
-    "scale_by_scoring",
-    "win_calibration_by_scoring",
-    "match_weights",
-    "game_length_weights",
-)
 LABELS = ("config_version", "config_fingerprint")
 
 
@@ -143,7 +138,7 @@ class RegisteredMapping:
 # --- Config mapping fields ---
 
 
-@pytest.mark.parametrize("field", MAPPING_FIELDS)
+@pytest.mark.parametrize("field", _CONFIG_MAPPING_FIELDS)
 def test_object_that_only_claims_dict_is_rejected_unread(field: str) -> None:
     calls: list[str] = []
     values: dict[str, Any] = {field: ClaimsType(dict, calls)}
@@ -153,7 +148,7 @@ def test_object_that_only_claims_dict_is_rejected_unread(field: str) -> None:
     assert calls == []
 
 
-@pytest.mark.parametrize("field", MAPPING_FIELDS)
+@pytest.mark.parametrize("field", _CONFIG_MAPPING_FIELDS)
 def test_object_that_only_claims_dict_with_valid_items_is_rejected_unread(field: str) -> None:
     calls: list[str] = []
     values: dict[str, Any] = {field: ClaimsDictWithItems(dict, calls, _values(field))}
@@ -163,7 +158,7 @@ def test_object_that_only_claims_dict_with_valid_items_is_rejected_unread(field:
     assert calls == []
 
 
-@pytest.mark.parametrize("field", MAPPING_FIELDS)
+@pytest.mark.parametrize("field", _CONFIG_MAPPING_FIELDS)
 def test_weak_proxy_of_a_mapping_is_rejected(field: str) -> None:
     mapping = UserDict(_values(field))
     values: dict[str, Any] = {field: weakref.proxy(mapping)}
@@ -173,7 +168,7 @@ def test_weak_proxy_of_a_mapping_is_rejected(field: str) -> None:
 
 
 @pytest.mark.parametrize("value", [None, 5, "x", [("side_out", 1.0)], {"side_out"}])
-@pytest.mark.parametrize("field", MAPPING_FIELDS)
+@pytest.mark.parametrize("field", _CONFIG_MAPPING_FIELDS)
 def test_plain_non_mapping_is_rejected(field: str, value: object) -> None:
     values: dict[str, Any] = {field: value}
     with pytest.raises(ConfigError) as caught:
@@ -185,7 +180,7 @@ def test_plain_non_mapping_is_rejected(field: str, value: object) -> None:
     "kind",
     [MappingProxyType, _FrozenMapping, UserDict, MappingSubclass, RegisteredMapping],
 )
-@pytest.mark.parametrize("field", MAPPING_FIELDS)
+@pytest.mark.parametrize("field", _CONFIG_MAPPING_FIELDS)
 def test_every_real_mapping_gives_the_config_a_dict_gives(
     field: str, kind: Callable[[dict[Any, float]], Any]
 ) -> None:
@@ -322,6 +317,35 @@ def test_config_eq_reads_nothing_from_an_object_that_only_claims_to_be_one(
     calls: list[str] = []
     assert Config().__eq__(kind(Config, calls)) is NotImplemented
     assert calls == []
+
+
+def test_weak_proxy_of_an_equal_config_compares_equal() -> None:
+    config = Config()
+    proxy = weakref.proxy(config)
+    assert Config() == proxy
+    assert proxy == Config()
+    assert not (Config() != proxy)
+
+
+def test_weak_proxy_of_a_different_config_is_not_equal() -> None:
+    config = Config(k_max=Config().k_max * 2)
+    proxy = weakref.proxy(config)
+    assert Config() != proxy
+    assert proxy != Config()
+    assert not (Config() == proxy)
+
+
+def test_config_eq_still_asks_the_other_objects_own_eq() -> None:
+    class SaysEqual(ClaimsType):
+        def __eq__(self, other: object) -> bool:
+            self._called("__eq__")
+            return True
+
+        __hash__ = ClaimsType.__hash__
+
+    calls: list[str] = []
+    assert (Config() == SaysEqual(Config, calls)) is True
+    assert "__eq__" in calls
 
 
 def test_config_subclass_compares_by_value() -> None:

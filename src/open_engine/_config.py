@@ -441,8 +441,9 @@ class Config:
         pairs: dict[str, list[tuple[object, object]]] = {}
         for name in _CONFIG_MAPPING_FIELDS:
             value = getattr(self, name)
-            # Its real type, not isinstance, which a __class__ property can
-            # fool. A type registered with Mapping counts as a mapping.
+            # Its real type, not isinstance, which reads __class__. Any type
+            # that Mapping itself accepts, such as a registered one, counts as
+            # a mapping.
             if not issubclass(type(value), Mapping):
                 raise ConfigError(f"{name} must be a mapping")
             pairs[name] = [(key, _plain_number(item)) for key, item in value.items()]
