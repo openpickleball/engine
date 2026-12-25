@@ -46,7 +46,7 @@ Also:
 
 Test function names, case names, and expected values of the moved parts do not change. Each docstring keeps the part of the old one that is about it: what the pins depend on, and why they were pinned again.
 
-The new snapshot file has one dict of breaks. Each entry is a name, an edit that breaks one check of a good snapshot, and a fragment of that check's message. A list of pairs names two breaks, first the one whose check must win. For each pair the test checks:
+The new snapshot file has a small ledger of its own, written by hand, so each edit names a player and a match. It does not use `tests/pinned_ledger.py`. It has one dict of breaks. Each entry is a name, an edit that breaks one check of a good snapshot, and a fragment of that check's message. A list of pairs names two breaks, first the one whose check must win. For each pair the test checks:
 
 - each break alone raises `SnapshotError` with its own fragment, so the combined input really fails both checks;
 - both breaks together raise the first one's fragment and not the second's, whichever edit is applied first, from `RatingEngine.from_snapshot` and from `replay(..., from_snapshot=...)`.
@@ -65,9 +65,10 @@ Pairs, in the order of the code. "Other player" and "other entry" mean the loser
 4. `rd_as_of`, then `inherited_live_updates` (one derived category state)
 5. `inherited_live_updates`, then a partner date (the same state)
 6. a partner date, then an opponent date
-7. an opponent date, then a self-reported log date
-8. an earlier player's state date, then a later player's missing `ledger_player_ids` entry
-9. an earlier state's opponent date, then a later state's `last_played` (one player)
+7. an earlier player's state date, then a later player's missing `ledger_player_ids` entry
+8. an earlier state's opponent date, then a later state's `last_played` (one player)
+
+A self-reported log date has no pair: a log date after `calculated_as_of` loads only when a named player's own state has a date at least as late, and that state fails first, so the log break alone can never give its own error. A single case shows that the state is reported, not the log.
 
 `_check_resumable`:
 
@@ -95,13 +96,15 @@ Pairs, in the order of the code. "Other player" and "other entry" mean the loser
 12. no dated baseline, then a player not in `ledger_player_ids`
 13. an earlier entry's `ledger_player_ids` fault, then a later entry's fault
 
-A first check that ends the read, such as "not an object", has no pair with the next one, since no input fails both. The docstring says so. A reserved key that is a possible duplicate is in a branch of its own, so it gets a pair with the check after it (`ledger_player_ids`).
+A first check that ends the read, such as "not an object", has no pair with the next one, since no input fails both. The docstring says so. A reserved key that is a possible duplicate is in a branch of its own, so it gets a pair with the check after it (`ledger_player_ids`, under a config whose partner gap rule turns off the baseline check).
+
+Two breaks need their own config: a processed key without `category_feeds_parent`, and a reserved key that is a possible duplicate. Their pairs run under that config. In the pairs with the first one, the other break is shown to fail alone under the default config, since without the feed every processed doubles key fails that check first.
 
 Single cases in the same file, for what the pairs cannot show:
 
-- An opponent after `calculated_as_of`, and an opponent on `initial_source_date`, alone. The pair test covers these.
-- A processed key whose named player has one other named player as a partner and not the other two as opponents.
-- With several faults of one kind, the first in sorted order is named: two states of one player in both passes that sort (with the snapshot's `ratings` in reverse order), two contacts (in reverse order), and several processed ids with no digest. The last depends on the hash seed: a set can give the smallest id first by chance, so the test leaves many ids undigested.
+- An opponent after `calculated_as_of`, an opponent on `initial_source_date`, and a processed key whose named player has one other named player as a partner and not the other two as opponents, each alone. The test of each break alone covers these.
+- A log date after `calculated_as_of`, as above.
+- With several faults of one kind, the first in sorted order is named: two states of one player in both passes that sort (with the snapshot's `ratings` in reverse order), two contacts (in reverse order), and several processed ids with no digest. The last depends on the hash seed: a set can give the smallest id first by chance, so the test adds many counted ids with no digest, and as many rejected ids with one, which keeps both counts right.
 - A dated state is checked when a state that sorts before it is unplayed or has no date.
 - `rating_format` as a list, which cannot be hashed, raises `SnapshotError`.
 

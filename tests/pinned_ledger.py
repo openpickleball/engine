@@ -2,8 +2,8 @@
 The synthetic ledger, seeds, and configs the pinned results were computed from.
 
 test_match_check_order.py, test_live_record_results.py,
-test_evaluation_results.py, test_player_summary_results.py, and
-test_snapshot_check_order.py import from here. Changing the ledger, a seed, or
+test_evaluation_results.py, and test_player_summary_results.py import from
+here. Changing the ledger, a seed, or
 a config changes the results they pin. All ids are synthetic.
 
 An outcome is an error's class and message, or a digest of the result. A
