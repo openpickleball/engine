@@ -16,12 +16,8 @@ from open_engine import Config, ConfigError, MatchType, ScoringType
 
 DEFAULT_FINGERPRINT = "30dc01fa90e94c97"
 
-MAPPING_FIELDS = (
-    "scale_by_scoring",
-    "win_calibration_by_scoring",
-    "match_weights",
-    "game_length_weights",
-)
+# Read from the annotations, not from the engine's table of mapping fields.
+MAPPING_FIELDS = tuple(f.name for f in fields(Config) if str(f.type).startswith("Mapping["))
 
 MUTATIONS: dict[str, Callable[[Any, Any], object]] = {
     "setitem": lambda m, k: m.__setitem__(k, 9.0),
