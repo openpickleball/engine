@@ -64,10 +64,11 @@ Break it at sentence or clause boundaries, into shorter paragraphs where it is p
 
 Each is checked against the code. Nothing else changes in meaning.
 
-1. Config validation says `==` on a built config never raises. `Config.__eq__` gives way to the other object's own `__eq__`. New text: "fingerprint() and hash() never raise, and neither does == between two built configs. With another object, that object's own `__eq__` can raise."
+1. Config validation says `==` on a built config never raises. `Config.__eq__` gives way to the other object's own `__eq__`. New text: "fingerprint() and hash() never raise, and neither does == between two built configs that are each exactly a Config. With any other object, a Config subclass included, that object's own `__eq__` can raise." (A `Config` subclass can override `__eq__`, and Python calls the subclass's one first.)
 2. "established ... lapses with inactivity unless the connectivity cap is set and connectivity changes" (twice). With a threshold of 0 and the minimum met it never lapses, so: "can lapse".
 3. "The [connectivity] cap changes the displayed reliability only." It also decides `established` (as the same paragraph says) and what `imported_reliability` is compared with. So the text says "labels only".
-4. Imported reliability is shown "until OPEN-earned reliability ... exceeds it". `_imported_reliability` shows it only while it is higher, as `PlayerSummary` fields says, so an equal value ends it: "reaches it".
+4. Imported reliability is shown "until OPEN-earned reliability ... exceeds it". `_imported_reliability` shows it only while it is higher, as `PlayerSummary` fields says, so an equal value ends it. It also comes back when OPEN-earned reliability falls below it again with inactivity, while the import is still fresh, so "until" is wrong too: "only while OPEN-earned reliability ... is below it and the carry limits in Config are not reached".
+5. Snapshot schema says that the `RatingEngine.from_snapshot` section lists every check. Three were missing, and are now in its list: `matches_counted` is no more than `matches_considered`, each self-reported log entry has at least one date, and no matchup repeats in that log.
 
 A further wrong statement found on the way is checked against the code, fixed, and added here.
 
