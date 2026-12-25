@@ -1,9 +1,10 @@
 """
 The published parameter sets: their table, their packaged files, and the checks on one.
 
-Config.published() and Config.from_parameter_set() call this module. It never
-builds a Config: from_parameter_set() does, from the values this module returns,
-and then checks that they hash to the recorded fingerprint.
+Config.published(), Config.published_sets(), and Config.from_parameter_set()
+call this module. It never builds a Config: from_parameter_set() does, from the
+values this module returns, and then checks that they hash to the recorded
+fingerprint.
 
 Reference implementation: outputs are not OPEN ratings, and ratings are
 provisional (see "Status" in docs/behavior.md).
@@ -63,24 +64,15 @@ def _packaged_parameter_set_text(label: str) -> str:
     return resource.read_text(encoding="utf-8")
 
 
-def _published_parameter_set(label: object) -> dict[str, object]:
+def _published_parameter_set(label: str) -> dict[str, object]:
     """
-    The parsed JSON of a published set's packaged file, not checked.
+    The parsed JSON of the packaged file for a published label, not checked.
 
-    Raises ConfigError for a label that is not exactly a str or that this
-    release does not publish, then for a file that is missing, unreadable, or
-    not JSON. The value can be any JSON type: _checked_parameter_set rejects
-    one that is not a dict.
+    The label names a file, so the caller has checked that it is in the table
+    (Config.published() does). Raises ConfigError for a file that is missing,
+    unreadable, or not JSON. The value can be any JSON type:
+    _checked_parameter_set rejects one that is not a dict.
     """
-    if type(label) is not str:
-        raise ConfigError(f"Parameter set label must be exactly a str, not {_type_name(label)}")
-    # Only a label from the table names a file, so no caller string
-    # reaches a path, and the message never grows with the input.
-    if label not in dict(_PUBLISHED_PARAMETER_SETS):
-        raise ConfigError(
-            "Parameter set label is not a parameter set this release publishes"
-            f" (it publishes {', '.join(_published_labels())})"
-        )
     try:
         data: dict[str, object] = json.loads(_packaged_parameter_set_text(label))
     except (OSError, ValueError, RecursionError) as exc:

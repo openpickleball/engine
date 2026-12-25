@@ -914,7 +914,17 @@ class Config:
                 does and not the label); a packaged file that is missing,
                 unreadable, or not JSON; and any from_parameter_set() failure.
         """
-        return cls.from_parameter_set(_published_parameter_set(label))
+        if type(label) is not str:
+            raise ConfigError(f"Parameter set label must be exactly a str, not {_type_name(label)}")
+        # Only a label from the table names a file, so no caller string
+        # reaches a path, and the message never grows with the input.
+        if label not in _published_labels():
+            raise ConfigError(
+                "Parameter set label is not a parameter set this release publishes"
+                f" (it publishes {', '.join(cls.published_sets())})"
+            )
+        data = _published_parameter_set(label)
+        return cls.from_parameter_set(data)
 
     @classmethod
     def published_sets(cls) -> tuple[str, ...]:

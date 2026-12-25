@@ -62,14 +62,14 @@ No changelog entry: nothing visible changes.
 
 The public class methods, their signatures, and their docstrings stay on `Config`.
 
-One message can differ, for a caller's subclass of `Config` that overrides `published_sets()`. On `main`, `published()` lists the labels that method returns when it rejects a label. Now the message always names the labels in the engine's own table. The label is checked where the file is read, so that only a label from the table can name a file, and that function does not know the class. Which labels load does not change.
+The two checks of the label, exactly a str and then one this release publishes, stay in `Config.published`. A subclass can override `published_sets()`, and the message for a label that is not published lists what that method returns. `_parameter_sets.py` only reads and parses the file.
 
 ### Files that change
 
 - `src/open_engine/_config.py`, `_parameter_sets.py` (new), `_config_rebuild.py` (new), the four modules that import from it, and the module list in the docstring of `engine.py`.
 - `scripts/check_wheel.py` (`PACKAGE_FILES`) and `scripts/check_installed_wheel.py` (an import).
 - `tests/test_module_layout.py` and `tests/test_check_wheel.py`: the two new modules.
-- `tests/test_config_rebuilt_at_entry.py`, `test_config_rebuilt_leaves.py`, `test_published_parameter_sets.py`, `test_parameter_sets.py`, `test_parameter_set_carry_over.py`, `test_parameter_set_binding.py`, `test_check_installed_wheel.py`: they patch or import a private name from the module that now holds it. No assertion changes.
+- `tests/test_config_rebuilt_at_entry.py`, `test_config_rebuilt_leaves.py`, `test_published_parameter_sets.py`, `test_parameter_sets.py`, `test_parameter_set_carry_over.py`, `test_parameter_set_binding.py`, `test_check_installed_wheel.py`: they patch or import a private name from the module that now holds it. No assertion changes. `test_published_parameter_sets.py` also gets the new tests under Proof.
 - `docs/parameters.md`: the module that holds the tables. The command in step 5 becomes `git grep` over `src/open_engine/*.py` at the last tag, since the table is in `_config.py` at v1.0.0 and in `_parameter_sets.py` later. The command must work for both.
 
 ## Order of work
@@ -106,6 +106,12 @@ New tests in the first pull request, synthetic only:
 - An instance that carries its own `__dataclass_fields__` is still checked in full.
 
 Mutations, each of which must fail a test or the import: remove one field's kind, give a number field `_WHOLE`, give a day field `_WHOLE`, give a bool field `_LABEL`, and key `match_weights` by `ScoringType`.
+
+New tests in the second pull request, for a subclass of `Config` that overrides `published_sets()`. They pass on `main`, and the first two failed on the first version of the move:
+
+- `test_the_message_names_the_labels_a_subclass_lists`
+- `test_an_error_from_a_subclass_published_sets_propagates`
+- `test_a_subclass_published_sets_runs_only_for_an_unpublished_str`
 
 Outside the repository, against 106f2fc, on synthetic data: the comparison scripts of #229 and a new one for `Config`. The new one covers each field with 104 good and bad values of many types, every pair of fields with 169 pairs of values, `from_dict`, `from_parameter_set`, `published`, `replace`, rebuilt configs, extra and missing instance entries, subclasses, copies, and pickles.
 
