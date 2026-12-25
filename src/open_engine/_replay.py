@@ -14,9 +14,9 @@ from datetime import date
 
 from ._config import Config, _config_or_default, _config_shape
 from ._engine import RatingEngine, _load_snapshot
-from ._errors import EvaluationError, LedgerConflictError, ReferenceDateError, SnapshotError
+from ._errors import LedgerConflictError, ReferenceDateError, SnapshotError
 from ._ledger import _ledger, _match_digest
-from ._math import _SUMMARY_RATING_PLACES, expected_point_share
+from ._math import _SUMMARY_RATING_PLACES, _share_from_ratings, _win_probabilities
 from ._model import (
     Match,
     MatchResult,
@@ -29,7 +29,6 @@ from ._model import (
 from ._seeds import _check_seed_date
 from ._types import RatingFormat
 from ._validation import _is_plain_date, _type_name
-from .winprob import calibrate_win_probability, match_win_probability
 
 # ---------------------------------------------------------------------------
 # Deterministic historical replay
@@ -363,22 +362,18 @@ def _win_probability(cfg: Config, match: Match, ratings: dict[str, float]) -> fl
     """
     predict_win_probability for a recorded match, from the ratings given, or None.
 
-    The steps are those of RatingEngine.predict_win_probability. The match
-    is valid and the share finite, so match_win_probability raises only for
-    a win_by it does not model or a chance too large to compute. Only that
-    call may give None: any other error is raised.
+    None means that the chance is not modeled (see _win_probabilities).
     """
-    scoring = match.game_format.scoring
-    share = expected_point_share(
-        math.fsum(ratings[pid] for pid in match.team_a) / len(match.team_a),
-        math.fsum(ratings[pid] for pid in match.team_b) / len(match.team_b),
-        cfg.scale_by_scoring[scoring],
+    share = _share_from_ratings(
+        [ratings[pid] for pid in match.team_a],
+        [ratings[pid] for pid in match.team_b],
+        match.game_format.scoring,
+        cfg,
     )
-    try:
-        raw = match_win_probability(share, match.game_format, match.best_of)
-    except EvaluationError:
-        return None
-    return calibrate_win_probability(raw, cfg.win_calibration_by_scoring[scoring])
+    _, calibrated = _win_probabilities(
+        share, match.game_format, match.best_of, cfg, nan_if_unmodeled=True
+    )
+    return None if math.isnan(calibrated) else calibrated
 
 
 def _check_resume_rows(

@@ -20,13 +20,13 @@ from ._config import Config, _config_or_default, _config_shape
 from ._engine import RatingEngine
 from ._errors import EvaluationError
 from ._ledger import _ledger
-from ._math import _RESULT_PLACES
+from ._math import _RESULT_PLACES, _win_probabilities
 from ._model import Match, Player
 from ._replay import _engine_under
 from ._seeds import _check_seed_date
 from ._types import MatchStatus, ScoringType, _enum_shown, _is_member, _safe_shown
 from ._validation import _is_exact_int, _is_exact_number, _is_plain_date, _type_name
-from .winprob import calibrate_win_probability, match_win_probability
+from .winprob import calibrate_win_probability
 
 # ---------------------------------------------------------------------------
 # Calibration
@@ -90,17 +90,12 @@ def _prediction(cfg: Config, match: Match, expected: float) -> PrequentialPredic
     """
     The prediction for a counted match, from team A's expected point share before it.
 
-    The match is valid and the share finite, so match_win_probability raises
-    only for a win_by it does not model or a chance too large to compute.
-    Only that call may give NaN: any other error is raised.
+    Both win probabilities are NaN when the chance is not modeled (see
+    _win_probabilities).
     """
-    try:
-        raw = match_win_probability(expected, match.game_format, match.best_of)
-    except EvaluationError:
-        raw = calibrated = math.nan
-    else:
-        exponent = cfg.win_calibration_by_scoring[match.game_format.scoring]
-        calibrated = calibrate_win_probability(raw, exponent)
+    raw, calibrated = _win_probabilities(
+        expected, match.game_format, match.best_of, cfg, nan_if_unmodeled=True
+    )
     points_a = sum(a for a, _ in match.games)
     total = sum(a + b for a, b in match.games)
     games_a = sum(a > b for a, b in match.games)
@@ -518,23 +513,23 @@ class ScaleFit:
     at_bound: bool = False  # fitted scale within tolerance of low or high
 
 
-def _scale_search(
-    run: Callable[[float], tuple[EvaluationReport, float]],
+def _search(
+    loss: Callable[[float], float],
     low: float,
     high: float,
     tolerance: float,
 ) -> float:
     """
-    fit_scale's search: the fitted scale, the bracket midpoint rounded to 3 places.
+    The search of both fits: the fitted value, the bracket midpoint rounded to 3 places.
 
-    run gives a scale's report and unrounded MSE. The coarse grid of
-    _SEARCH_STEPS + 1 points runs first, in order from low; then a
-    golden-section search within one grid step of the best point, until
-    the bracket is no wider than tolerance or stops shrinking.
+    loss gives the loss at a value, not rounded; the search looks for the
+    lowest. The coarse grid of _SEARCH_STEPS + 1 points runs first, in order
+    from low; then a golden-section search within one grid step of the best
+    point, until the bracket is no wider than tolerance or stops shrinking.
     """
     steps = _SEARCH_STEPS
     grid = [low + (high - low) * i / steps for i in range(steps + 1)]
-    best = min(grid, key=lambda s: run(s)[1])
+    best = min(grid, key=loss)
     step = (high - low) / steps
     a, b = max(low, best - step), min(high, best + step)
 
@@ -542,7 +537,7 @@ def _scale_search(
     c, d = b - ratio * (b - a), a + ratio * (b - a)
     while b - a > tolerance:
         width = b - a
-        if run(c)[1] <= run(d)[1]:
+        if loss(c) <= loss(d):
             b, d = d, c
             c = b - ratio * (b - a)
         else:
@@ -550,8 +545,7 @@ def _scale_search(
             d = a + ratio * (b - a)
         if b - a >= width:
             break  # the bracket hit float spacing above a tiny tolerance
-    fitted_scale = round((a + b) / 2, 3)
-    return fitted_scale
+    return round((a + b) / 2, 3)
 
 
 def fit_scale(
@@ -634,7 +628,7 @@ def fit_scale(
             cache[key] = _report_from_predictions(predictions, trial, scoring)
         return cache[key]
 
-    fitted_scale = _scale_search(run, low, high, tolerance)
+    fitted_scale = _search(lambda scale: run(scale)[1], low, high, tolerance)
 
     default_scale = checked.scale_by_scoring[scoring]
     fitted = run(fitted_scale)[0]
@@ -741,25 +735,7 @@ def fit_win_calibration(
             ) / len(data)
         return cache[key]
 
-    steps = _SEARCH_STEPS
-    grid = [low + (high - low) * i / steps for i in range(steps + 1)]
-    best = min(grid, key=brier)
-    step = (high - low) / steps
-    lo, hi = max(low, best - step), min(high, best + step)
-
-    ratio = (math.sqrt(5) - 1) / 2
-    c, d = hi - ratio * (hi - lo), lo + ratio * (hi - lo)
-    while hi - lo > tolerance:
-        width = hi - lo
-        if brier(c) <= brier(d):
-            hi, d = d, c
-            c = hi - ratio * (hi - lo)
-        else:
-            lo, c = c, d
-            d = lo + ratio * (hi - lo)
-        if hi - lo >= width:
-            break  # the bracket hit float spacing above a tiny tolerance
-    fitted = round((lo + hi) / 2, 3)
+    fitted = _search(brier, low, high, tolerance)
 
     return WinCalibrationFit(
         scoring=scoring,
