@@ -17,7 +17,7 @@ Measured at 926dfb2: 21,694 words, 588 lines. Every paragraph, list item, and ta
 ## Files that change
 
 - `docs/behavior.md`.
-- `CHANGELOG.md`: one line, for the `==` correction only.
+- `CHANGELOG.md`: two entries, one for the `==` correction and one for corrections 4 and 5.
 
 Not changed: the docstrings in `_model.py` and `_engine.py`. They state one short part of the rule for a reader of that call and name the section that holds the rest. `docs/model.md` agrees with the code and with the new text. `CLAUDE.md` stays true.
 
@@ -75,6 +75,7 @@ Each is checked against the code. Nothing else changes in meaning.
    - `snapshot_version` is exactly an int.
    - Dates name a real date, and the text says which can be null.
    - Numbers and counts are never a bool, numbers are finite, and an imported reliability can be null.
+6. The default reference date is "the later of the last replay date and the player's last match" (Reference dates), or "the player's last_played" (Player summaries and `PlayerSummary` fields). `_state_at` reads `last_played` of the state in the requested format, so a singles match does not move the default date of a doubles summary. A counted match in which the player was frozen does not set it either. New text: "the player's last_played in the format", and a player with a later one, from live matches since, is measured at that date.
 
 A further wrong statement found on the way is checked against the code, fixed, and added here.
 

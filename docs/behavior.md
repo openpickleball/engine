@@ -370,7 +370,7 @@ Raises InvalidSeedError when rating_format is not exactly a RatingFormat (a str 
 
 ## Reference dates
 
-player_summary measures inactivity, RD, and reliability at a reference date. With no as_of, it is the later of the last replay date (calculated_as_of) and the player's last match. So a stale player is measured at the replay date and loses reliability from RD and variety as replays move forward, and a player with live matches since is measured at their last match.
+player_summary measures inactivity, RD, and reliability at a reference date. With no as_of, it is the later of the last replay date (calculated_as_of) and the player's last_played in the format, the latest date of a counted match there in which the player was not frozen. So a stale player is measured at the replay date and loses reliability from RD and variety as replays move forward, and a player with a later last_played in the format, from live matches since, is measured at that date.
 
 The shown reliability is the lowest of the value from RD and variety and each cap that applies (see [Reliability caps](#reliability-caps)). So the shown value can stay the same while the value from RD and variety falls, and with the connectivity cap set it can change when connectivity changes, with no new match by the player.
 
@@ -460,7 +460,7 @@ connected is a label only and changes no rating. The rule can be gamed through g
 
 These notes cover `RatingEngine.player_summary`.
 
-as_of sets the reference date that inactivity and reliability are measured at. With no as_of, it is the later of calculated_as_of (the last replay date) and the player's last_played. So a stale player is measured at the replay date, and a player with live matches since at their last match. Players in one engine can be measured at different dates by default. A late live match never moves last_played back. The engine never reads the wall clock.
+as_of sets the reference date that inactivity and reliability are measured at. With no as_of, it is the later of calculated_as_of (the last replay date) and the player's last_played in the format. So a stale player is measured at the replay date, and a player with a later last_played in the format, from live matches since, at that date. Players in one engine can be measured at different dates by default. A late live match never moves last_played back. The engine never reads the wall clock.
 
 An as_of earlier than the player's last match does not rebuild past state: RD and partner variety stay as of the stored state.
 
@@ -479,7 +479,7 @@ Raises ReferenceDateError when as_of is None and the engine was never replayed, 
 - reliability is always OPEN-earned, after each cap that applies (see [Reliability caps](#reliability-caps)).
 - imported_reliability is the imported external reliability, rounded to 1 place, while it is carried, otherwise None. It is shown separately and never replaces or converts into reliability. It is carried when all of these hold:
   - The state in this format holds an imported reliability (initial_source_reliability) and its capture date (initial_source_date). A category state derived from overall doubles holds no imported reliability.
-  - It was captured on or before the reference date (player_summary's as_of, else the later of the engine's calculated_as_of and the player's last_played), and at most Config.import_reliability_max_age_days (365 by default) before it.
+  - It was captured on or before the reference date (player_summary's as_of, else the later of the engine's calculated_as_of and the player's last_played in the format), and at most Config.import_reliability_max_age_days (365 by default) before it.
   - The state's stored matches_played, whatever the reference date, is less than Config.import_reliability_carry_matches (10 by default).
   - It is higher than the earned value at the reference date before the verified match cap (see [Reliability caps](#reliability-caps)), both as displayed (rounded to 1 place). Any connectivity cap that applies is already in that earned value.
 - connectivity is always reported (see [`NetworkConnectivity` fields](#networkconnectivity-fields)).
