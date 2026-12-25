@@ -16,7 +16,8 @@ from dataclasses import dataclass, fields
 from datetime import date
 from typing import Literal
 
-from ._config import Config, _config_or_default, _config_shape
+from ._config import Config
+from ._config_rebuild import _config_or_default, _config_shape
 from ._engine import RatingEngine
 from ._errors import EvaluationError
 from ._ledger import _ledger

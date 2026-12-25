@@ -31,6 +31,7 @@ PACKAGE_FILES: frozenset[str] = frozenset(
     {
         "__init__.py",
         "_config.py",
+        "_config_rebuild.py",
         "_connectivity.py",
         "_engine.py",
         "_errors.py",

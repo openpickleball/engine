@@ -18,13 +18,13 @@ calibration, and deterministic historical replay.
 
 The code lives in private modules, in import order: _validation (type and
 number predicates), _types (the enums and game formats), _parameter_sets (the
-published parameter sets), _config (Config), _model (Match, Player, the rating
-state, and the result records), _ledger (ledger order and the match ledger),
-_math (the rating math and reliability), _connectivity (network connectivity),
-_seeds (seed validation), _snapshot (the snapshot schema), _engine
-(RatingEngine, which records matches and takes and loads snapshots), _replay
-(replay, replay with per-match updates, and resume from a snapshot), and
-_evaluation (prequential_predictions, evaluate, group_win_predictions,
+published parameter sets), _config (Config), _config_rebuild (the config
+rebuild), _model (Match, Player, the rating state, and the result records),
+_ledger (ledger order and the match ledger), _math (the rating math and
+reliability), _connectivity (network connectivity), _seeds (seed validation),
+_snapshot (the snapshot schema), _engine (RatingEngine and its snapshots),
+_replay (replay, replay with per-match updates, and resume from a snapshot),
+and _evaluation (prequential_predictions, evaluate, group_win_predictions,
 fit_scale, and fit_win_calibration). This module re-exports their public names,
 so `from open_engine.engine import X` keeps working. Import a private name from
 the module that defines it. The one exception is _FrozenMapping, re-exported

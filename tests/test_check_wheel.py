@@ -15,6 +15,7 @@ DIST_INFO = "openpickleball_engine-0.0.0.dist-info"
 PACKAGE = [
     "open_engine/__init__.py",
     "open_engine/_config.py",
+    "open_engine/_config_rebuild.py",
     "open_engine/_connectivity.py",
     "open_engine/_engine.py",
     "open_engine/_errors.py",

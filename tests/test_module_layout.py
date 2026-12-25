@@ -20,6 +20,7 @@ ORDER = (
     "winprob",
     "_parameter_sets",
     "_config",
+    "_config_rebuild",
     "_model",
     "_ledger",
     "_math",

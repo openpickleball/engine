@@ -12,7 +12,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import fields
 from datetime import date
 
-from ._config import Config, _config_or_default
+from ._config import Config
+from ._config_rebuild import _config_or_default
 from ._connectivity import _CONNECTIVITY_CACHE_SIZE, _network_connectivity
 from ._errors import (
     EvaluationError,

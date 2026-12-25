@@ -11,7 +11,8 @@ import math
 from collections.abc import Iterable, Sequence
 from datetime import date
 
-from ._config import Config, _require_config
+from ._config import Config
+from ._config_rebuild import _require_config
 from ._errors import EvaluationError, InvalidMatchError, ReferenceDateError
 from ._model import AssumedMatch, Match, Player, RatingState
 from ._types import GameFormat, MatchType, ScoringType
