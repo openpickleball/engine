@@ -1,10 +1,11 @@
-"""Each ledger row is checked once, and no entry point skips the check (issue #223).
+"""Each ledger row is checked once, and no entry point skips the check (issues #223, #224).
 
 replay, replay_with_updates, a resume, and the evaluation functions check rows
 in _ledger, and record checks its row. Both check and use their own copy of
 each row. The code after those checks does not repeat them, so these tests pin
 the checks, their order, and the callers of the private functions that rely on
-them. All ids are synthetic.
+them. Each trial of a fit_scale call uses the rows and seeds that were checked
+once for the whole call. All ids are synthetic.
 """
 
 from __future__ import annotations
@@ -374,6 +375,15 @@ def test_an_evaluation_checks_each_row_once(
     checks: dict[str, Counter[str]], call: Callable[..., object]
 ) -> None:
     call(ROWS, burn_in_matches=0)
+    once = {row.match_id: 1 for row in ROWS}
+    assert checks == {"validate": once, "_validate_field_types": once, "_canonical": {}}
+
+
+def test_fit_scale_checks_each_row_once_for_all_its_trials(
+    checks: dict[str, Counter[str]],
+) -> None:
+    fit = fit_scale(ROWS, burn_in_matches=0, tolerance=0.5)
+    assert len(fit.profile) > 1
     once = {row.match_id: 1 for row in ROWS}
     assert checks == {"validate": once, "_validate_field_types": once, "_canonical": {}}
 
@@ -773,14 +783,86 @@ def test_no_trial_changes_the_next_one(monkeypatch: pytest.MonkeyPatch) -> None:
         assert _exact(engine.player(seed.id)) != _exact(seed)
 
 
+def _change_games(rows: list[Match], seeds: dict[str, Player]) -> None:
+    rows[-1].games[0].reverse()  # type: ignore[attr-defined]
+
+
+def _change_confirmed_by(rows: list[Match], seeds: dict[str, Player]) -> None:
+    [row] = [row for row in rows if row.confirmed_by]
+    row.confirmed_by.clear()  # type: ignore[attr-defined]
+
+
+def _change_rating(rows: list[Match], seeds: dict[str, Player]) -> None:
+    seeds["external import"].ratings[D].rating = 6.0
+
+
+def _change_ratings_dict(rows: list[Match], seeds: dict[str, Player]) -> None:
+    seeds["external import"].ratings.clear()
+
+
+@pytest.mark.parametrize(
+    "change", [_change_games, _change_confirmed_by, _change_rating, _change_ratings_dict]
+)
+def test_every_trial_uses_the_rows_and_seeds_that_were_checked(
+    monkeypatch: pytest.MonkeyPatch, change: Callable[[list[Match], dict[str, Player]], None]
+) -> None:
+    def fit(rows: list[Match], seeds: dict[str, Player]) -> object:
+        return fit_scale(rows, seeds.values(), burn_in_matches=0, tolerance=0.5)
+
+    expected = fit(_fit_rows(), _seeds())
+    rows, seeds = _fit_rows(), _seeds()
+    original = evaluation_module._prequential
+    trials = 0
+
+    def changed_after_the_first(*args: object, **options: object) -> object:
+        nonlocal trials
+        predictions = original(*args, **options)  # type: ignore[arg-type]
+        trials += 1
+        if trials == 1:
+            change(rows, seeds)
+        return predictions
+
+    monkeypatch.setattr(evaluation_module, "_prequential", changed_after_the_first)
+    assert _exact(fit(rows, seeds)) == _exact(expected)
+    assert trials > 1
+    # The change matters: a fit of the changed inputs differs.
+    assert _exact(fit(rows, seeds)) != _exact(expected)
+
+
+SEED_KINDS = [*([kind] for kind in _seeds()), list(_seeds())]
+
+
+@pytest.mark.parametrize("kinds", SEED_KINDS, ids=[*_seeds(), "every kind, in order"])
+def test_a_checked_seed_is_stored_like_the_original(kinds: list[str]) -> None:
+    seeds = [_seeds()[kind] for kind in kinds]
+    _, copies = evaluation_module._checked_inputs(_fit_rows(), seeds, Config())
+    assert _exact(copies) == _exact(seeds)
+
+    def stored(players: list[Player]) -> dict[str, Player]:
+        engine = RatingEngine()
+        held = engine._held_identities()
+        for player in players:
+            engine._add_seed(player, held)
+        return engine.players
+
+    assert _exact(stored(copies)) == _exact(stored(seeds))
+    for copy, seed in zip(copies, seeds, strict=True):
+        assert copy is not seed
+        assert copy.ratings is not seed.ratings
+        assert copy.external_ids is not seed.external_ids
+        for rating_format, state in seed.ratings.items():
+            assert copy.ratings[rating_format] is not state
+
+
 # -- the unchecked private functions stay private ------------------------------------
 
 SOURCE = Path(open_engine.__file__).parent
 
 # Every function that names a private function which checks nothing itself.
 # record copies and checks its row, then checks as_of. The rest use rows from
-# _ledger, and _replay's as_of is checked by _checked_replay. A new caller must
-# do the same. _checked_copy is here to pin that both get their rows from it;
+# _ledger, and _replay's as_of is checked by _checked_replay. The callers of
+# _prequential give it the rows and seeds that _checked_inputs returns. A new
+# caller must do the same. _checked_copy is here to pin that both get their rows from it;
 # _engine and _ledger alone are the imports.
 CALLERS = {
     "_record": {
@@ -790,6 +872,18 @@ CALLERS = {
         "_evaluation._prequential",
     },
     "_record_with_updates": {"_replay._replay"},
+    "_prequential": {
+        "_evaluation.prequential_predictions",
+        "_evaluation.evaluate",
+        "_evaluation.fit_scale.run",
+        "_evaluation.fit_win_calibration",
+    },
+    "_checked_inputs": {
+        "_evaluation.prequential_predictions",
+        "_evaluation.evaluate",
+        "_evaluation.fit_scale",
+        "_evaluation.fit_win_calibration",
+    },
     "_consider": {"_engine.RatingEngine._record"},
     "_compute": {"_engine.RatingEngine._consider"},
     "_order_key": {"_ledger.ledger_order", "_ledger._ledger"},
