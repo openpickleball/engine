@@ -446,6 +446,17 @@ def test_a_count_past_the_limit_is_none() -> None:
     assert counts(past) == (None, None)
 
 
+@pytest.mark.parametrize(("minimum", "expected"), [(1000, 1000), (1001, None)])
+def test_the_limit_is_1000_matches(minimum: int, expected: int | None) -> None:
+    # Here the verified minimum alone decides the count.
+    cfg = Config(established_min_verified_matches=minimum)
+    engine = replay([], cfg=cfg, as_of=ON)
+    engine.seed_external_rating("p", D, ExternalRatingSnapshot("ext", 4.0, ON, 95.0))
+    path = engine.reliability_path("p", D)
+    assert path.verified_matches_needed == minimum
+    assert counts(path) == (expected, expected)
+
+
 def test_a_minimum_of_zero_needs_no_verified_match() -> None:
     path = check_counts([], "p", D, Config(established_min_verified_matches=0), seeds=known())
     assert path.verified_matches_needed == 0
@@ -493,6 +504,19 @@ def test_an_import_under_a_config_that_accepts_no_game_format_counts_no_match() 
     # Above the player's reliability, and low enough that counted matches would reach it.
     assert engine.player_summary("p", D).reliability < 40
     assert counts(engine.reliability_path("p", D, target=40)) == (None, None)
+
+
+def test_a_target_one_match_away_is_none_when_no_game_format_is_accepted() -> None:
+    cfg = Config(
+        allowed_game_formats=frozenset(),
+        game_length_weights={15: 1.0},
+        established_min_verified_matches=0,
+    )
+    engine = replay([], cfg=cfg, as_of=ON)
+    engine.seed_external_rating("p", D, ExternalRatingSnapshot("ext", 4.0, ON, 95.0))
+    assert engine.player_summary("p", D).reliability == 32.6
+    # One counted match would reach it.
+    assert counts(engine.reliability_path("p", D, target=33.6)) == (None, None)
 
 
 # -- imports -------------------------------------------------------------------
