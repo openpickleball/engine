@@ -24,7 +24,7 @@ Also:
 
 - `tests/test_refactor_parity_143.py`: 5,333 lines, 645 tests, about 6.5 s in one process. The suite: 8,406 tests, 13.8 s with 20 workers, 85 s in one process.
 - 150 mutants of `_check_resumable`, `_check_resumable_dates`, `_check_rejection_key`, `_snap_seed_sensitive_rejections`, `_names_category_match`, and `_baseline_date`, plus one unchanged control. 118 change one condition, call, or loop. 32 swap the order of two checks, two of them in `_read_snapshot` and one in `_snap_object`, whose order the table also pins. The whole suite ran on each, with `PYTHONHASHSEED=0`.
-- 239 mutants (151 to 389) were added to the set after review. 13 are swaps for neighbors that the first pair lists missed. The others make a loop or a check skip some items, weaken a set check, or run a check under only some configs. The set is then 389 mutants and one control, 45 of them swaps. The counts below are of the first 150. The pull request gives the before and after results of the others.
+- 240 mutants (151 to 390) were added to the set after review. 14 are swaps for neighbors that the first pair lists missed. The others make a loop or a check skip some items, weaken a set check, or run a check under only some configs. The set is then 390 mutants and one control, 46 of them swaps. The counts below are of the first 150. The pull request gives the before and after results of the others.
 - These added mutants change nothing either:
   - 169 to 171 and 175 to 177, on the two loops over the log: a late log date is always reported at a state first, as below;
   - 329, which skips singles in `_names_category_match`: singles is not a category of doubles, so the loop skips it anyway;
@@ -77,7 +77,7 @@ Pairs, in the order of the code. "Other player" and "other entry" mean the loser
 5. `inherited_live_updates`, then a partner date (the same state)
 6. a partner date, then an opponent date
 7. an earlier player's state date, then a later player's missing `ledger_player_ids` entry
-8. the opponent date of an earlier player's last state, then a later player's missing `ledger_player_ids` entry
+8. the opponent date of a player's last state, then the next player's missing `ledger_player_ids` entry; also from an earlier state of a player further back
 9. an earlier state's opponent date, then the next state's `initial_source_date` (one player)
 10. an earlier state's opponent date, then a later state's `last_played` (one player)
 
@@ -162,6 +162,6 @@ The files in Design, and this plan. `CLAUDE.md`, `docs/parameters.md`, and the o
 ## Proof
 
 - The gate, on Python 3.11, 3.12, and 3.13.
-- The same 150 mutants and the 239 added after review, whole suite on each. All 125 of the 150 caught before must still be caught, and the 17 that can be covered must be caught too.
+- The same 150 mutants and the 240 added after review, whole suite on each. All 125 of the 150 caught before must still be caught, and the 17 that can be covered must be caught too.
 - The comparison of the moved values.
 - Test counts and run times before and after.

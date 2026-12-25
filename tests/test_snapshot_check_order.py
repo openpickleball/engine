@@ -356,6 +356,7 @@ CHAINS: list[tuple[Break, ...]] = [
     (late("ivy singles", "last_played"), late("ivy singles", "rd_as_of")),
     (late("eve mixed", "rd_as_of"), inherits("eve"), late("eve mixed", "partners", "fay")),
     (late("eve mixed", "partners", "fay"), late("eve mixed", "opponents", "ann"), unlisted("hal")),
+    (late("gus singles", "opponents", "hal"), unlisted("hal")),
     (late("eve doubles", "opponents", "gus"), late("eve mixed", "last_played"), unlisted("hal")),
     (late("ann doubles", "opponents", "cal"), late("ann mixed", "initial_source_date")),
     # _check_resumable: a later player's fault in one pass, an earlier player's in the next
