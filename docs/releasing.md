@@ -55,8 +55,10 @@ GitHub runs the `release.yml` from the tagged commit. Someone who can push a tag
 2. Merge it, then tag the commit on `main` and push the tag. Until the tag is pushed, merge no pull request that adds a `Config` field: the release would ship a parameter fingerprint that `RELEASED` does not list.
 
    ```bash
-   git fetch origin && git tag v0.3.0.dev1 origin/main && git push origin v0.3.0.dev1
+   git fetch origin && git tag v<version> origin/main && git push origin v<version>
    ```
+
+   Replace `<version>` in both places with the version you set in step 1.
 
    If you tag a local commit instead (for example after pushing straight to `main`), push `main` first. A tag on a commit that is not yet on `main` fails the `main` check.
 
@@ -65,10 +67,10 @@ GitHub runs the `release.yml` from the tagged commit. Someone who can push a tag
 4. Check the project page at https://test.pypi.org/p/openpickleball-engine, then install the release from TestPyPI in a clean virtual environment outside the checkout and load a published parameter set. The package has no dependencies, so TestPyPI alone is enough:
 
    ```bash
-   python3 -m venv --clear /tmp/open-engine-check && /tmp/open-engine-check/bin/pip install --no-cache-dir -i https://test.pypi.org/simple/ openpickleball-engine==1.0.0 && cd /tmp && /tmp/open-engine-check/bin/python -I -c "import open_engine; print(open_engine.__version__, open_engine.Config.published('v1').parameter_fingerprint())"
+   python3 -m venv --clear /tmp/open-engine-check && /tmp/open-engine-check/bin/pip install --no-cache-dir -i https://test.pypi.org/simple/ openpickleball-engine==<version> && cd /tmp && /tmp/open-engine-check/bin/python -I -c "import open_engine; print(open_engine.__version__, open_engine.Config.published('v1').parameter_fingerprint())"
    ```
 
-   Use the version you tagged. It prints that version and `v1`'s parameter fingerprint, `f9149f3c38a01efc`. A release candidate or dev release installs only when the version is pinned, as here, or with `pip install --pre`. A final release such as 1.0.0 needs neither.
+   Replace `<version>` with the version you tagged. The command prints that version and `v1`'s parameter fingerprint, `f9149f3c38a01efc`. A release candidate or dev release installs only when the version is pinned, as here, or with `pip install --pre`. A final release such as 1.0.0 needs neither.
 5. Approve `pypi` only after that check passes. Its request appears only after `publish-testpypi` succeeds. Check the commit SHA again before approving. If the check fails, reject the request: the version stays on TestPyPI only, and the fix ships as the next version.
 6. Check the project page at https://pypi.org/p/openpickleball-engine, then run the same check against PyPI: the same command without `-i https://test.pypi.org/simple/`.
 7. Wait for `github-release` to finish. It creates the GitHub release, so do not create one by hand or attach files to it. Check that the release on the [Releases page](https://github.com/openpickleball/engine/releases) has the wheel, the sdist, and a `.sigstore.json` file for each, then run the commands in "Verifying a release". GitHub also lists two source code archives, which it makes itself and which have no bundle. A dev release or a release candidate is marked as a pre-release. The notes are short, and the title and notes can still be edited after publishing, with immutable releases on too.
