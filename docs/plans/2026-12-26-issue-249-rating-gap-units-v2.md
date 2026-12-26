@@ -20,7 +20,7 @@ Domain skills: superpowers:test-driven-development: invoke. Framework, UI, API, 
 - `src/open_engine/params/v2.json` (new), `_parameter_sets.py` (its pair)
 - `src/open_engine/_math.py` (`shown_rating` and its named constants), `engine.py`, `__init__.py`, `_errors.py` (docstring)
 - `scripts/check_wheel.py` (`PACKAGE_FILES`)
-- `PARAMETERS.md`, `docs/parameters.md`, `docs/model.md`, `docs/behavior.md`, `README.md`, `CHANGELOG.md`, `examples/basic_match.py`. `CLAUDE.md` is left as it is: the implementing agent may not change it, so its status note on `v2` is for the maintainer
+- `PARAMETERS.md`, `docs/parameters.md`, `docs/model.md`, `docs/behavior.md`, `README.md`, `CHANGELOG.md`, `examples/basic_match.py`. `CLAUDE.md` gains one sentence on `v2`, added by the coordinating session after the review
 - Tests: `test_shown_rating.py` and `test_v2_units.py` (new), `test_parameter_set_carry_over.py` (`RELEASED` empty row, `OUTPUTS`), `test_check_parameter_caps.py` (`APPROVED_MOVES`), `test_published_parameter_sets.py`, `test_check_wheel.py`, `test_check_sdist.py`, `test_check_installed_wheel.py`, `test_parameter_set_binding.py`, `test_parameter_set_check_order.py` (the last three used `v2` as an unpublished label or expected one set), `test_api.py`, `test_readme.py`, `test_examples.py`, `api_surface.txt` (by its script)
 
 ## Order of work
