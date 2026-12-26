@@ -34,6 +34,7 @@ PACKAGE = [
     "open_engine/winprob.py",
     "open_engine/py.typed",
     "open_engine/params/v1.json",
+    "open_engine/params/v2.json",
 ]
 METADATA = [
     f"{DIST_INFO}/METADATA",
@@ -89,7 +90,7 @@ def test_problems_is_empty_for_clean_names(check_wheel: ModuleType) -> None:
         f"{DIST_INFO}/../stray.txt",
         f"{DIST_INFO}//RECORD",
         "open_engine/./engine.py",
-        "open_engine/params/v2.json",
+        "open_engine/params/v999.json",
         "open_engine/params/sub/v1.json",
         "open_engine/params//v1.json",
         "params/v1.json",

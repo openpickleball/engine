@@ -50,6 +50,7 @@ PACKAGE_FILES: frozenset[str] = frozenset(
         "winprob.py",
         "py.typed",
         "params/v1.json",
+        "params/v2.json",
     }
 )
 # The package's subdirectories that hold an allowed file, each with its slash.

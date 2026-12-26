@@ -18,6 +18,7 @@ ALLOWED = [
     "tests/test_engine.py",
     "examples/basic_match.py",
     "src/open_engine/params/v1.json",
+    "src/open_engine/params/v2.json",
     "README.md",
     "PARAMETERS.md",
     "LICENSE",

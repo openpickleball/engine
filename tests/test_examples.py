@@ -45,8 +45,8 @@ def _call_name(node: ast.Call) -> str:
 
 
 @pytest.mark.parametrize("script", EXAMPLES, ids=lambda path: path.name)
-def test_example_loads_v1(script: Path) -> None:
-    # Examples load the published set v1, never the Config() placeholders (issue #173).
+def test_example_loads_v2(script: Path) -> None:
+    # Examples load the published set v2, never the Config() placeholders (issue #173).
     tree = ast.parse(script.read_text(encoding="utf-8"), filename=str(script))
     calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
     published = [
@@ -56,9 +56,9 @@ def test_example_loads_v1(script: Path) -> None:
         and len(call.args) == 1
         and not call.keywords
         and isinstance(call.args[0], ast.Constant)
-        and call.args[0].value == "v1"
+        and call.args[0].value == "v2"
     ]
-    assert published, "no Config.published('v1') call"
+    assert published, "no Config.published('v2') call"
     bare = [
         _call_name(call)
         for call in calls
@@ -67,32 +67,32 @@ def test_example_loads_v1(script: Path) -> None:
     assert bare == []
 
 
-V1 = 'from open_engine import Config, RatingEngine\ncfg = Config.published("v1")\n'
+V2 = 'from open_engine import Config, RatingEngine\ncfg = Config.published("v2")\n'
 
 
 @pytest.mark.parametrize(
     "source",
     [
-        pytest.param(V1 + "engine = RatingEngine()\n", id="stray-RatingEngine"),
-        pytest.param(V1 + "placeholder = Config()\n", id="stray-Config"),
+        pytest.param(V2 + "engine = RatingEngine()\n", id="stray-RatingEngine"),
+        pytest.param(V2 + "placeholder = Config()\n", id="stray-Config"),
         pytest.param(
             "from open_engine import Config, RatingEngine\nengine = RatingEngine(Config())\n",
-            id="no-published-v1",
+            id="no-published-v2",
         ),
     ],
 )
 def test_example_check_catches_placeholder_configs(tmp_path: Path, source: str) -> None:
-    # Guards the guard: each of these scripts must fail test_example_loads_v1.
+    # Guards the guard: each of these scripts must fail test_example_loads_v2.
     script = tmp_path / "example.py"
     script.write_text(source, encoding="utf-8")
     with pytest.raises(AssertionError):
-        test_example_loads_v1(script)
+        test_example_loads_v2(script)
 
 
-def test_example_check_accepts_published_v1(tmp_path: Path) -> None:
+def test_example_check_accepts_published_v2(tmp_path: Path) -> None:
     script = tmp_path / "example.py"
     script.write_text(
-        'from open_engine import Config, RatingEngine\nRatingEngine(Config.published("v1"))\n',
+        'from open_engine import Config, RatingEngine\nRatingEngine(Config.published("v2"))\n',
         encoding="utf-8",
     )
-    test_example_loads_v1(script)
+    test_example_loads_v2(script)

@@ -370,4 +370,6 @@ def replay(matches: Iterable[Match], seed_players: Iterable[Player] = (), cfg [k
 
 def replay_with_updates(matches: Iterable[Match], seed_players: Iterable[Player] = (), cfg [keyword_only]: Config | None = None, as_of [keyword_only]: date) -> ReplayWithUpdates
 
+def shown_rating(rating: float) -> float
+
 alias PredictionMode = Literal['live', 'scheduled']

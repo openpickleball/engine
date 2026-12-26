@@ -44,10 +44,10 @@ def test_quick_start_runs(capsys: pytest.CaptureFixture[str]) -> None:
     assert "alice" in out
 
 
-def test_quick_start_uses_v1() -> None:
-    # The quick start loads the published set v1, not the Config() placeholders (issue #173).
+def test_quick_start_uses_v2() -> None:
+    # The quick start loads the published set v2, not the Config() placeholders (issue #173).
     namespace = run_block(quick_start_block(README))
-    assert namespace["engine"].cfg == Config.published("v1")
+    assert namespace["engine"].cfg == Config.published("v2")
 
 
 def quick_start_section(readme: Path) -> str:
@@ -59,7 +59,7 @@ def quick_start_section(readme: Path) -> str:
 
 
 def test_quick_start_replay_passes_cfg() -> None:
-    # A replay pointer without cfg= runs on the Config() placeholders, not v1 (issue #173).
+    # A replay pointer without cfg= runs on the Config() placeholders, not v2 (issue #173).
     calls = REPLAY_CALL.findall(quick_start_section(README))
     assert calls, "the quick start names no replay( call"
     assert [args for args in calls if "cfg=" not in args] == []

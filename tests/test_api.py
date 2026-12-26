@@ -479,6 +479,7 @@ PUBLIC_API = [
     "reliability",
     "replay",
     "replay_with_updates",
+    "shown_rating",
 ]
 README = Path(__file__).resolve().parent.parent / "README.md"
 START, END = "<!-- public-api:start -->", "<!-- public-api:end -->"

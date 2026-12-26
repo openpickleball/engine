@@ -61,3 +61,70 @@ The evaluation's fingerprints differ from this engine's because it used the sche
 ### Evidence
 
 GeoBradDev/open-engine-evaluation, reports/v1-fit-2026-11/v1-fit.md, evaluation commit `995de996541608632b585c1d59d1089b2b6bc2c4`. That repository is private, because it reads real match data.
+
+## v2
+
+File: `src/open_engine/params/v2.json`. Parameter fingerprint: `90cd033631e6dc04`.
+
+Earlier parameter fingerprints, oldest first: none.
+
+### Reason
+
+v2 is a change of rating units, decided by the maintainer in [issue #249](https://github.com/openpickleball/engine/issues/249) before any OPEN rating is live. Everyone starts at 3.0, and a one-point gap between teams means a side-out game of about 11-4. Under v1 a one-point gap means about 11-1, so players of clearly different levels show nearly the same number.
+
+It is not an accuracy gain. Under the conditions in [What a rating means](docs/model.md#what-a-rating-means) ("Scale and K together"), v2 gives the same predictions as v1, up to float rounding. A v1 rating and a v2 rating are not comparable, and that section says how to re-express one.
+
+### Values
+
+Five values differ from v1. Every other value is v1's, the win calibration included.
+
+| Field | v2 | v1 | How it was set |
+| --- | --- | --- | --- |
+| `scale_by_scoring` | side-out 2.28, rally 2.28 | side-out 1.0, rally 1.0 | Declared: 11-4 is 11/15 of the points, and `1 / log10(11/4)` is about 2.28. |
+| `k_min` | 0.24604316546762586 | 0.1079136690647482 | v1's times 2.28, so the predictions stay the same. |
+| `k_max` | 1.2302158273381294 | 0.539568345323741 | As `k_min`. |
+| `default_rating` | 3.0 | 3.5 | Declared: a convention. |
+| `min_rating` | 0.0 | 2.0 | Declared: in the wider units more ratings would reach 2.0, and a rating cut there can change predictions. |
+
+| Team rating gap | Points the stronger team is expected to win, v2 | v1 |
+| --- | --- | --- |
+| 0.5 | about 62.4% | about 76.0% |
+| 1.0 | about 73.3% | about 90.9% |
+| 2.0 | about 88.3% | about 99.0% |
+
+A real rating can be below 2.0. An app shows players `shown_rating(rating)`, which never is ([The shown rating](docs/model.md#the-shown-rating)).
+
+### Moves past the change caps
+
+Each move in the first table is past its [cap](docs/parameters.md#change-caps): `scale_by_scoring`, `k_min`, `k_max`, `default_rating`, and `min_rating`. The maintainer approved all five in issue #249. The reason is the change of units. The evidence is the check below. A cap limits a retune, and a change of units has [its own rule](docs/parameters.md#a-change-of-units).
+
+### Data
+
+None. No data was fitted for v2. The win calibration and the K values come from v1's fit.
+
+### Known weaknesses
+
+- **11-4 is one person's judgment.** It is a declared starting value. The answer matters: 11-3 would give a scale of about 1.77, and 11-5 about 2.92. [openpickleball/evaluation#47](https://github.com/openpickleball/evaluation/issues/47) sets in advance what evidence would reopen it.
+- **The values were not chosen blind.** Ratings under several scales and starts were looked at before these were proposed.
+- **The 3.0 start is a convention,** not a measured average. It reflects a judgment about the typical regular at one club. Pools that share no players are still not comparable.
+- **v2 does not place new players better.** Someone far from 3.0 still needs matches to get there, more so when courts are grouped by level.
+- **Rally uses the same scale without evidence of its own.** The 11-4 judgment is about side-out games.
+- **The meaning of a gap holds for shown ratings only from 2.5 up.** Below that, a gap between shown ratings is smaller than the real one.
+- **The rating range is narrower in v1's units.** 0.0 to 8.0 covers about 2.18 to 5.69 there, against 2.0 to 8.0 under v1. So a rating can reach a bound under v2 and not under v1, and from then on the predictions can differ.
+
+### Default-change rule and result
+
+Not run. v2 makes no claim to predict better than v1 or `Config()`, so `Config()` keeps its defaults.
+
+### Shift summary
+
+None: no OPEN rating has been published, so there is nothing to shift.
+
+### Fingerprints
+
+- Parameter fingerprint on this engine: `90cd033631e6dc04`. `Config().parameter_fingerprint()` is `1058623faf5d9367`.
+- No evaluation recorded a fingerprint for v2, since none fitted it.
+
+### Evidence
+
+Issue #249 records the decision. `tests/test_v2_units.py` checks on synthetic matches, side-out and rally, that v1 and v2 give the same predictions, RD, and reliability, and that each v2 rating is `3.0 + 2.28 * (v1 rating - 3.5)`. It also checks a gap filter and a seed, each with and without the change of units, and that the match stops once a rating reaches the minimum.

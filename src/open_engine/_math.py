@@ -32,6 +32,15 @@ from .winprob import calibrate_win_probability, match_win_probability
 # size (6 / 2.9), so the clamp changes nothing there.
 _SHARE_EXPONENT_LIMIT = 12.0
 
+# shown_rating returns a rating of _SHOWN_AS_IS_FROM or more as it is, and
+# compresses a lower one into the _SHOWN_SPAN above _SHOWN_MINIMUM. The span
+# is also the divisor in the exponent, so the slope is 1 where the two parts
+# meet. Declared choices (issue #249), not calibrated ones; they change no
+# rating or prediction, so they are not Config fields.
+_SHOWN_MINIMUM = 2.0
+_SHOWN_AS_IS_FROM = 2.5
+_SHOWN_SPAN = _SHOWN_AS_IS_FROM - _SHOWN_MINIMUM
+
 # Reliability blends certainty (from RD) with partner and opponent variety:
 # 100 * certainty * (base + variety_weight * variety). A player with no
 # variety keeps 60 percent of their certainty, and full variety gives all
@@ -123,6 +132,39 @@ def expected_point_share(team_a_rating: float, team_b_rating: float, scale: floa
         raise EvaluationError("the rating difference is too large to compute a share") from None
     exponent = max(-_SHARE_EXPONENT_LIMIT, min(_SHARE_EXPONENT_LIMIT, exponent))
     return 1.0 / (1.0 + float(10.0**exponent))
+
+
+def shown_rating(rating: float) -> float:
+    """
+    The rating to show a player for a real rating, never below 2.0.
+
+    A rating of 2.5 or more is shown as it is. A lower one is shown as
+    2.0 + 0.5 * exp((rating - 2.5) / 0.5), which stays from 2.0 to 2.5. A
+    lower rating is never shown above a higher one, but two very close or
+    very low ratings can be shown as the same number.
+
+    It is for display only: predictions and rating updates use the real
+    rating. It is meant for a parameter set whose min_rating is below 2.0.
+    See "The shown rating" in docs/model.md.
+
+    Args:
+        rating: The real rating.
+
+    Returns:
+        The shown rating, as a float.
+
+    Raises:
+        EvaluationError: unless rating is exactly an int or a float (not a
+            bool or a subclass) that is finite as a float.
+    """
+    problem = _number_broken("rating", rating)
+    if problem is not None:
+        raise EvaluationError(problem)
+    real = float(rating)
+    if real >= _SHOWN_AS_IS_FROM:
+        return real
+    # Division and exp of a very low rating give -inf and then 0.0, not an error.
+    return _SHOWN_MINIMUM + _SHOWN_SPAN * math.exp((real - _SHOWN_AS_IS_FROM) / _SHOWN_SPAN)
 
 
 def _share_from_ratings(

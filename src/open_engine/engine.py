@@ -80,6 +80,7 @@ from ._math import inflated_rd as inflated_rd
 from ._math import information_multiplier as information_multiplier
 from ._math import player_k as player_k
 from ._math import reliability as reliability
+from ._math import shown_rating as shown_rating
 from ._model import AssumedMatch as AssumedMatch
 from ._model import ExternalRatingSnapshot as ExternalRatingSnapshot
 from ._model import Match as Match

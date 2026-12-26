@@ -55,6 +55,7 @@ from .engine import (
     reliability,
     replay,
     replay_with_updates,
+    shown_rating,
 )
 from .winprob import calibrate_win_probability, game_win_probability, match_win_probability
 
@@ -108,4 +109,5 @@ __all__ = [
     "reliability",
     "replay",
     "replay_with_updates",
+    "shown_rating",
 ]

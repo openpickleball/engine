@@ -24,7 +24,16 @@ LABELS = {"version", "params_version"}
 # ("v2", "win_calibration_by_scoring[rally]").
 # The new set's PARAMETERS.md entry records the move, the evidence, and the
 # reason.
-APPROVED_MOVES: frozenset[tuple[str, str]] = frozenset()
+APPROVED_MOVES: frozenset[tuple[str, str]] = frozenset(
+    {
+        # The change of units, approved in issue #249.
+        ("v2", "default_rating"),
+        ("v2", "k_max"),
+        ("v2", "k_min"),
+        ("v2", "min_rating"),
+        ("v2", "scale_by_scoring"),
+    }
+)
 
 
 def _load() -> ModuleType:

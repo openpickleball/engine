@@ -29,7 +29,7 @@ Each set is one file, `src/open_engine/params/v<N>.json`, named after its label.
 - `parameter_fingerprint`: the recorded `parameter_fingerprint()` of the values in this release.
 - `parameters`: the config's `to_dict()` output without `version` and `params_version`.
 
-The other keys are provenance for people, and the loader does not read them: `frozen_on` (the data freeze date), `data` (match counts, dates, and the data version), `fitted_on_engine` (the engine release, commit, and fingerprints the evaluation ran with), and `evidence` (where the evaluation record lives). A file never holds match data.
+The other keys are provenance for people, and the loader does not read them: `frozen_on` (the data freeze date), `data` (match counts, dates, and the data version), `fitted_on_engine` (the engine release, commit, and fingerprints the evaluation ran with), and `evidence` (where the evaluation record lives). A set that no data was fitted for, such as `v2`, has no `frozen_on`, `data`, or `fitted_on_engine`. It has `derived_from` instead (the label of the set it comes from, and a note on what changed), and its `evidence` names the decision and the check behind it. A file never holds match data.
 
 ## The loader
 
@@ -38,7 +38,7 @@ The other keys are provenance for people, and the loader does not read them: `fr
 ```python
 from open_engine import Config
 
-Config.published_sets()  # ("v1",)
+Config.published_sets()  # ("v1", "v2")
 cfg = Config.published("v1")
 cfg.parameter_fingerprint()  # "f9149f3c38a01efc"
 ```
@@ -51,13 +51,15 @@ Publishing a new set needs an engine release that adds its file under `src/open_
 
 ## A published set never changes
 
-A published set's values never change. Retuning publishes a new label, such as `v2`, and `v1` keeps its values. The loader enforces this: `Config.published` and `Config.from_parameter_set` load a set only when its values match the parameter fingerprint published for its label, so a config loaded through them always has the published values. A label set by hand proves nothing (see [Identity](#identity)). A change to the `Config()` defaults is a different matter: it comes in a minor release and is recorded in the changelog. Both rules are part of the stability promise ([Stability](behavior.md#stability)). A release that adds a `Config` field changes the set's fingerprint but none of its values: the set [carries over](#a-release-that-changes-the-config-payload) under the same label.
+A published set's values never change. Retuning, or [a change of units](#a-change-of-units), publishes a new label, and the earlier sets keep their values. The loader enforces this: `Config.published` and `Config.from_parameter_set` load a set only when its values match the parameter fingerprint published for its label, so a config loaded through them always has the published values. A label set by hand proves nothing (see [Identity](#identity)). A change to the `Config()` defaults is a different matter: it comes in a minor release and is recorded in the changelog. Both rules are part of the stability promise ([Stability](behavior.md#stability)). A release that adds a `Config` field changes the set's fingerprint but none of its values: the set [carries over](#a-release-that-changes-the-config-payload) under the same label.
 
 ## Why `Config()` is not v1
 
 A new set replaces the `Config()` defaults only when it passes the default-change rule. The rule is fixed before the evaluation runs. It compares `Config()` against the new set on held-out matches, with a bootstrap interval on the difference in Brier score and in log loss. The gain bar needs the lower bound of the improvement above 0 on Brier score or on log loss. The non-inferiority bar needs the Brier lower bound above -0.005.
 
 v1 did not clear the gain bar. It passed the non-inferiority bar, a Brier lower bound above -0.005, so it is no worse on Brier within that margin, but it is not shown to be better. So `Config()` keeps its defaults, and v1 ships as a named set that a caller loads on purpose. PARAMETERS.md has the numbers.
+
+`v2` was not put through the rule. It is a [change of units](#a-change-of-units) from `v1` and makes no claim to predict better, so it does not replace the defaults either.
 
 ## Existing ratings when a set changes
 
@@ -67,7 +69,7 @@ When a new parameter set goes live, authoritative ratings are rebuilt by a full 
 - A rating must be reproducible from one ledger, one config, and one engine version. Mixing sets would make a rating depend on when a match was played relative to a parameter change.
 - `RatingEngine.from_snapshot` refuses a snapshot whose `replay_info` has a `params_version` or `parameter_fingerprint` that differs from the given config. So a resume cannot carry state from the old set forward.
 
-Before a re-rate goes live, the shift by percentile is published: the old ratings against the new ones on the same ledger. For v1 no shift report is needed, because no OPEN rating has been published, so there is nothing to shift.
+Before a re-rate goes live, the shift by percentile is published: the old ratings against the new ones on the same ledger. For v1 and v2 no shift report is needed, because no OPEN rating has been published, so there is nothing to shift.
 
 A release that changes a rating rule, so that the same ledger and config can give other ratings, follows the same rule: a full replay, and a published shift by percentile before the re-rate goes live. A security fix may go live first, with the report published after it. No report is needed while no OPEN rating has been published.
 
@@ -79,6 +81,19 @@ A new set needs two things, both produced by the evaluation outside this reposit
 - A shift report: how ratings move by percentile under the new set, on the same ledger.
 
 The register entry cites the evaluation record by repository and path.
+
+The one exception is [a change of units](#a-change-of-units), which has its own evidence.
+
+## A change of units
+
+A change of units publishes a new set that says the same thing in other numbers. It multiplies every scale, `k_min`, `k_max`, and each gap filter that is on (`max_singles_rating_gap`, `max_doubles_partner_gap`) by one factor, and it can move `default_rating`, `min_rating`, and `max_rating`. It changes no other field. It is not a retune, and it is never described as an accuracy gain. In place of the held-out gate, it needs:
+
+- A check that predictions do not change: on synthetic matches that meet the conditions in [What a rating means](model.md#what-a-rating-means) ("Scale and K together"), the new set gives the same predictions as the set it comes from, up to float rounding. A test in this repository holds the check.
+- A maintainer decision, recorded in an issue, that states the new meaning of a gap and why.
+
+The register entry and `APPROVED_MOVES` list each move past a [change cap](#change-caps). The [rule for existing ratings](#existing-ratings-when-a-set-changes) applies as for any new set: a full replay, and a shift report once an OPEN rating has been published, since the numbers move. A seed rating in the old units is re-expressed before that replay, as the conditions say, since the engine takes a seed's rating as it is.
+
+`v2` is the first one (issue #249).
 
 ## Change caps
 
@@ -98,7 +113,7 @@ A move of exactly the cap is allowed. In a mapping field, each value has its own
 `scripts/check_parameter_caps.py` checks a candidate against the current set. Each argument is a published label or a JSON file with a `parameters` object:
 
 ```bash
-python scripts/check_parameter_caps.py v1 candidate.json
+python scripts/check_parameter_caps.py v2 candidate.json
 ```
 
 It prints one line per problem and exits with 1, or exits with 0 when every move is within its cap. `tests/test_check_parameter_caps.py` checks each published set against the one before it.
@@ -175,7 +190,7 @@ The pull request that adds the field carries every published set over. It change
 6. In [PARAMETERS.md](../PARAMETERS.md), for each set, put the new fingerprint in the "File:" line and under "Fingerprints", with the new one for `Config()`. Add the old one at the end of the "Earlier parameter fingerprints, oldest first:" line, in backticks. Entries are separated by a comma and a space, and the first replaces "none". Skip that line when step 5 added no entry.
 7. Replace the old fingerprints that pin the current values, for the sets and for `Config()`:
    - `V1_FINGERPRINT` in `scripts/check_installed_wheel.py`.
-   - `V1_FINGERPRINT` in `tests/test_parameter_sets.py`, `tests/test_parameter_set_binding.py`, and `tests/test_published_parameter_sets.py`, and `DEFAULT_FINGERPRINT` in the first.
+   - `V1_FINGERPRINT` in `tests/test_parameter_sets.py`, `tests/test_parameter_set_binding.py`, and `tests/test_published_parameter_sets.py`, and `DEFAULT_FINGERPRINT` in the first. `V2_FINGERPRINT` in `tests/test_v2_units.py`.
    - The asserted fingerprints in `tests/test_parameter_identity.py`, `tests/test_verified_reliability_cap.py`, and `tests/test_check_installed_wheel.py`.
    - The example under [The loader](#the-loader) on this page, and step 4 of "Making a release" in [releasing.md](releasing.md).
 8. Leave the fingerprints that are history: `_EARLIER_PARAMETER_FINGERPRINTS`, `RELEASED`, `CHANGELOG.md` entries already there, `docs/plans/`, the table of pins from 1.0.0 above, and in PARAMETERS.md the "Earlier parameter fingerprints" lines and the evaluation's fingerprints. Leave the inputs of the tests that reject a malformed fingerprint too. `git grep <old>` then finds only these.

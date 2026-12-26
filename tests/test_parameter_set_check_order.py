@@ -53,7 +53,7 @@ def test_fingerprint_form_comes_before_label_form() -> None:
 
 
 def test_fingerprint_form_comes_before_an_unknown_label() -> None:
-    data = {**_v1(), "parameter_fingerprint": "X" * 16, "params_version": "v2"}
+    data = {**_v1(), "parameter_fingerprint": "X" * 16, "params_version": "v999"}
     with pytest.raises(ConfigError, match=FP_FORM):
         Config.from_parameter_set(data)
 
@@ -66,7 +66,7 @@ def test_label_form_comes_before_the_published_check(label: str) -> None:
 
 
 def test_unknown_label_comes_before_the_published_fingerprint() -> None:
-    data = {**_v1(), "params_version": "v2", "parameter_fingerprint": "0" * 16}
+    data = {**_v1(), "params_version": "v999", "parameter_fingerprint": "0" * 16}
     with pytest.raises(ConfigError, match=UNKNOWN):
         Config.from_parameter_set(data)
 
@@ -84,7 +84,7 @@ def test_bad_label_comes_before_a_bad_value() -> None:
 
 
 def test_unknown_label_comes_before_a_bad_value() -> None:
-    data = _with_params({**_v1(), "params_version": "v2"}, k_min=-1.0)
+    data = _with_params({**_v1(), "params_version": "v999"}, k_min=-1.0)
     with pytest.raises(ConfigError, match=UNKNOWN):
         Config.from_parameter_set(data)
 
