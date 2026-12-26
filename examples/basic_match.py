@@ -15,7 +15,7 @@ from open_engine import (
 
 
 def main() -> None:
-    cfg = Config.published("v1")
+    cfg = Config.published("v2")
     engine = RatingEngine(cfg)
 
     # Verified snapshot from a standard external rating system. Its

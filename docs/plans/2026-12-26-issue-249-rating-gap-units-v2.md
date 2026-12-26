@@ -20,8 +20,8 @@ Domain skills: superpowers:test-driven-development: invoke. Framework, UI, API, 
 - `src/open_engine/params/v2.json` (new), `_parameter_sets.py` (its pair)
 - `src/open_engine/_math.py` (`shown_rating` and its named constants), `engine.py`, `__init__.py`, `_errors.py` (docstring)
 - `scripts/check_wheel.py` (`PACKAGE_FILES`)
-- `PARAMETERS.md`, `docs/parameters.md`, `docs/model.md`, `docs/behavior.md`, `README.md`, `CHANGELOG.md`, `CLAUDE.md`, `examples/basic_match.py`
-- Tests: `test_shown_rating.py` and `test_v2_units.py` (new), `test_parameter_set_carry_over.py` (`RELEASED` empty row, `OUTPUTS`), `test_check_parameter_caps.py` (`APPROVED_MOVES`), `test_published_parameter_sets.py`, `test_check_wheel.py`, `test_check_sdist.py`, `test_readme.py`, `test_examples.py`, `api_surface.txt` (by its script)
+- `PARAMETERS.md`, `docs/parameters.md`, `docs/model.md`, `docs/behavior.md`, `README.md`, `CHANGELOG.md`, `examples/basic_match.py`. `CLAUDE.md` is left as it is: the implementing agent may not change it, so its status note on `v2` is for the maintainer
+- Tests: `test_shown_rating.py` and `test_v2_units.py` (new), `test_parameter_set_carry_over.py` (`RELEASED` empty row, `OUTPUTS`), `test_check_parameter_caps.py` (`APPROVED_MOVES`), `test_published_parameter_sets.py`, `test_check_wheel.py`, `test_check_sdist.py`, `test_check_installed_wheel.py`, `test_parameter_set_binding.py`, `test_parameter_set_check_order.py` (the last three used `v2` as an unpublished label or expected one set), `test_api.py`, `test_readme.py`, `test_examples.py`, `api_surface.txt` (by its script)
 
 ## Order of work
 
@@ -37,6 +37,7 @@ Domain skills: superpowers:test-driven-development: invoke. Framework, UI, API, 
 - **The claim "No `Config` value is chosen to bring OPEN ratings closer to an external rating"** (`docs/model.md`, README, `CLAUDE.md`) covers every published set. It must be true of `v2`. The maintainer confirms the origin of the values before this ships, and the wording changes if it is not.
 - Equal predictions hold only while no rating reaches a bound. Docs state that condition.
 - `shown_rating` is for sets whose minimum is below 2.0. Under `v1` it would change ratings from 2.0 to 2.5, so the docs say not to use it there.
+- `v2`'s range is narrower in `v1`'s units: 0.0 to 8.0 covers about 2.18 to 5.69. So a rating can reach a bound under `v2` first. The docs and the register say so.
 - Shown gaps below 2.5 do not carry the declared meaning.
 - Code outside this repository that holds a limit in rating points sees steps 2.28 times larger under `v2`.
 

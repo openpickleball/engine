@@ -41,7 +41,10 @@ _FINGERPRINT_FORM = re.compile(r"[0-9a-f]{16}")
 # its path in PACKAGE_FILES in scripts/check_wheel.py, and its pair here,
 # in one release. tests/test_parameter_set_binding.py checks that this
 # table and the packaged files match.
-_PUBLISHED_PARAMETER_SETS: tuple[tuple[str, str], ...] = (("v1", "f9149f3c38a01efc"),)
+_PUBLISHED_PARAMETER_SETS: tuple[tuple[str, str], ...] = (
+    ("v1", "f9149f3c38a01efc"),
+    ("v2", "90cd033631e6dc04"),
+)
 # The fingerprints published sets had in earlier releases, as (label, earlier
 # parameter_fingerprint, names of the fields the change after it added),
 # oldest first. A release that adds a Config field carries each set over: the

@@ -50,13 +50,13 @@ def test_a_self_consistent_forged_v1_is_rejected() -> None:
 
 def test_the_v1_values_relabelled_as_v2_are_rejected() -> None:
     data = {**_v1(), "params_version": "v2"}
-    with pytest.raises(ConfigError, match="is not a parameter set this release publishes"):
+    with pytest.raises(ConfigError, match="Parameter set v2 .* differs from the published"):
         Config.from_parameter_set(data)
 
 
 def test_a_self_consistent_unknown_label_is_rejected() -> None:
     with pytest.raises(ConfigError, match="is not a parameter set this release publishes"):
-        Config.from_parameter_set(_forged("v2"))
+        Config.from_parameter_set(_forged("v999"))
 
 
 @pytest.mark.parametrize(

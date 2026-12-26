@@ -9,6 +9,12 @@ The engine is the reference implementation of the OPEN rating method. Its output
 ### Added
 
 - `shown_rating(rating)`, the rating an app shows a player for a real one, for a parameter set whose `min_rating` is below 2.0. A rating of 2.5 or more is shown as it is. A lower one is shown as `2.0 + 0.5 * exp((rating - 2.5) / 0.5)`, so nothing is shown below 2.0 and no lower rating is shown above a higher one. It raises `EvaluationError` unless the rating is exactly an int or a float that is finite as a float. It is for display only: the engine never calls it, and it changes no rating or prediction. See `docs/model.md`, "The shown rating" (issue #249).
+- Parameter set `v2`, a change of rating units: everyone starts at 3.0, and a one-point gap between teams means a side-out game of about 11-4 (about 73.3% of the points, where `v1` has 90.9%). Load it with `Config.published("v2")`. It is `v1` with both scales, `k_min`, and `k_max` multiplied by 2.28, `default_rating` 3.0, and `min_rating` 0.0, and its parameter fingerprint is `90cd033631e6dc04`. It is not an accuracy gain. While every player starts new and no rating reaches a bound under either set, its predictions are the same as `v1`'s, up to float rounding. A rating step is 2.28 times as large as under `v1`, so code that holds a limit in rating points needs a new limit. A rating can go below 2.0, so show players `shown_rating`. `v1` and `Config()` keep their values, fingerprints, and outputs. `PARAMETERS.md` lists the known weaknesses (issue #249).
+- A rule for a change of units, in `docs/parameters.md` ("A change of units"): a check that predictions do not change and a recorded maintainer decision, in place of the held-out gate that a retune needs (issue #249).
+
+### Changed
+
+- The README quick start and `examples/basic_match.py` load `v2` in place of `v1` (issue #249).
 
 ## [1.1.0] - 2026-12-25
 

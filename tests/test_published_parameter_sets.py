@@ -34,7 +34,7 @@ def test_published_equals_from_parameter_set_of_the_file() -> None:
 
 def test_published_sets_lists_the_table_labels_in_order() -> None:
     assert Config.published_sets() == tuple(label for label, _ in _PUBLISHED_PARAMETER_SETS)
-    assert Config.published_sets() == ("v1",)
+    assert Config.published_sets() == ("v1", "v2")
 
 
 def test_published_sets_matches_the_packaged_files() -> None:
@@ -50,12 +50,12 @@ def test_every_published_label_loads_with_its_table_fingerprint() -> None:
         assert cfg.parameter_fingerprint() == table[label]
 
 
-@pytest.mark.parametrize("label", ["v2", "v0", "v01", "V1", "", "v1 ", "../v1", "x" * 50_000])
+@pytest.mark.parametrize("label", ["v999", "v0", "v01", "V1", "", "v1 ", "../v1", "x" * 50_000])
 def test_an_unpublished_label_is_rejected_without_echoing_it(label: str) -> None:
     with pytest.raises(ConfigError, match=UNPUBLISHED) as info:
         Config.published(label)
     message = str(info.value)
-    assert "(it publishes v1)" in message
+    assert "(it publishes v1, v2)" in message
     assert len(message) < 200
 
 
@@ -66,7 +66,7 @@ def test_the_message_names_the_labels_a_subclass_lists() -> None:
             return ("made-up-a", "made-up-b")
 
     with pytest.raises(ConfigError, match=UNPUBLISHED) as info:
-        Listed.published("v2")
+        Listed.published("v999")
     assert str(info.value).endswith("(it publishes made-up-a, made-up-b)")
 
 
@@ -82,7 +82,7 @@ class _Raising(Config):
 
 def test_an_error_from_a_subclass_published_sets_propagates() -> None:
     with pytest.raises(_Override):
-        _Raising.published("v2")
+        _Raising.published("v999")
 
 
 def test_a_subclass_published_sets_runs_only_for_an_unpublished_str() -> None:
@@ -94,9 +94,9 @@ def test_a_subclass_published_sets_runs_only_for_an_unpublished_str() -> None:
 def test_unknown_label_error_type_matches_from_parameter_set() -> None:
     data = json.loads((PARAMS_DIR / "v1.json").read_text(encoding="utf-8"))
     with pytest.raises(ConfigError, match=UNPUBLISHED) as loader:
-        Config.from_parameter_set({**data, "params_version": "v2"})
+        Config.from_parameter_set({**data, "params_version": "v999"})
     with pytest.raises(ConfigError, match=UNPUBLISHED) as packaged:
-        Config.published("v2")
+        Config.published("v999")
     assert type(packaged.value) is type(loader.value)
 
 

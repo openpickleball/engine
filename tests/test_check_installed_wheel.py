@@ -10,6 +10,7 @@ import pytest
 
 import open_engine
 import open_engine._parameter_sets as sets_module
+from open_engine import Config
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "check_installed_wheel.py"
 
@@ -46,8 +47,11 @@ def test_a_missing_packaged_file_fails(
 
     monkeypatch.setattr(sets_module, "_packaged_parameter_set_text", missing)
     found = check_installed_wheel.problems(tmp_path)
-    assert len(found) == 1
-    assert found[0].startswith("published('v1') failed: Parameter set v1 could not be read")
+    assert len(found) == len(Config.published_sets())
+    for label, problem in zip(Config.published_sets(), found, strict=True):
+        assert problem.startswith(
+            f"published('{label}') failed: Parameter set {label} could not be read"
+        )
 
 
 def test_a_wrong_v1_fingerprint_fails(
