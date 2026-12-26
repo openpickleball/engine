@@ -75,21 +75,23 @@ A release that changes a rating rule, so that the same ledger and config can giv
 
 ## Evidence each new set needs
 
-A retuned set needs two things, both produced by the evaluation outside this repository, since it reads real match data:
+A new set needs two things, both produced by the evaluation outside this repository, since it reads real match data:
 
 - A gate on held-out data, fixed before the run. For a set that would replace the defaults, that is the default-change rule above. Tuning and scoring on the same matches does not count.
 - A shift report: how ratings move by percentile under the new set, on the same ledger.
 
 The register entry cites the evaluation record by repository and path.
 
+The one exception is [a change of units](#a-change-of-units), which has its own evidence.
+
 ## A change of units
 
-A change of units publishes a new set that says the same thing in other numbers: it multiplies every scale, `k_min`, and `k_max` by one factor, and it can move `default_rating` and the rating range. It is not a retune, and it is never described as an accuracy gain. In place of the held-out gate, it needs:
+A change of units publishes a new set that says the same thing in other numbers. It multiplies every scale, `k_min`, `k_max`, and each gap filter that is on (`max_singles_rating_gap`, `max_doubles_partner_gap`) by one factor, and it can move `default_rating`, `min_rating`, and `max_rating`. It changes no other field. It is not a retune, and it is never described as an accuracy gain. In place of the held-out gate, it needs:
 
-- A check that predictions do not change: on synthetic matches where every player starts new and no rating reaches a bound under either set, the new set gives the same predictions as the set it comes from, up to float rounding. [The model](model.md#what-a-rating-means) states the conditions. A test in this repository holds the check.
+- A check that predictions do not change: on synthetic matches that meet the conditions in [What a rating means](model.md#what-a-rating-means) ("Scale and K together"), the new set gives the same predictions as the set it comes from, up to float rounding. A test in this repository holds the check.
 - A maintainer decision, recorded in an issue, that states the new meaning of a gap and why.
 
-The register entry and `APPROVED_MOVES` list each move past a [change cap](#change-caps). The [rule for existing ratings](#existing-ratings-when-a-set-changes) applies as for any new set: a full replay, and a shift report once an OPEN rating has been published, since the numbers move.
+The register entry and `APPROVED_MOVES` list each move past a [change cap](#change-caps). The [rule for existing ratings](#existing-ratings-when-a-set-changes) applies as for any new set: a full replay, and a shift report once an OPEN rating has been published, since the numbers move. A seed rating in the old units is re-expressed before that replay, as the conditions say, since the engine takes a seed's rating as it is.
 
 `v2` is the first one (issue #249).
 
@@ -111,7 +113,7 @@ A move of exactly the cap is allowed. In a mapping field, each value has its own
 `scripts/check_parameter_caps.py` checks a candidate against the current set. Each argument is a published label or a JSON file with a `parameters` object:
 
 ```bash
-python scripts/check_parameter_caps.py v1 candidate.json
+python scripts/check_parameter_caps.py v2 candidate.json
 ```
 
 It prints one line per problem and exits with 1, or exits with 0 when every move is within its cap. `tests/test_check_parameter_caps.py` checks each published set against the one before it.

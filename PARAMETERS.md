@@ -72,7 +72,7 @@ Earlier parameter fingerprints, oldest first: none.
 
 v2 is a change of rating units, decided by the maintainer in [issue #249](https://github.com/openpickleball/engine/issues/249) before any OPEN rating is live. Everyone starts at 3.0, and a one-point gap between teams means a side-out game of about 11-4. Under v1 a one-point gap means about 11-1, so players of clearly different levels show nearly the same number.
 
-It is not an accuracy gain. While every player starts new and no rating reaches a bound under either set, v2 gives the same predictions as v1, up to float rounding ([What a rating means](docs/model.md#what-a-rating-means)).
+It is not an accuracy gain. Under the conditions in [What a rating means](docs/model.md#what-a-rating-means) ("Scale and K together"), v2 gives the same predictions as v1, up to float rounding. A v1 rating and a v2 rating are not comparable, and that section says how to re-express one.
 
 ### Values
 
@@ -106,7 +106,8 @@ None. No data was fitted for v2. The win calibration and the K values come from 
 
 - **11-4 is one person's judgment.** It is a declared starting value. The answer matters: 11-3 would give a scale of about 1.77, and 11-5 about 2.92. [openpickleball/evaluation#47](https://github.com/openpickleball/evaluation/issues/47) sets in advance what evidence would reopen it.
 - **The values were not chosen blind.** Ratings under several scales and starts were looked at before these were proposed.
-- **The 3.0 start is a convention,** not a measured average. Pools that share no players are still not comparable.
+- **The 3.0 start is a convention,** not a measured average. It reflects a judgment about the typical regular at one club. Pools that share no players are still not comparable.
+- **v2 does not place new players better.** Someone far from 3.0 still needs matches to get there, more so when courts are grouped by level.
 - **Rally uses the same scale without evidence of its own.** The 11-4 judgment is about side-out games.
 - **The meaning of a gap holds for shown ratings only from 2.5 up.** Below that, a gap between shown ratings is smaller than the real one.
 - **The rating range is narrower in v1's units.** 0.0 to 8.0 covers about 2.18 to 5.69 there, against 2.0 to 8.0 under v1. So a rating can reach a bound under v2 and not under v1, and from then on the predictions can differ.
@@ -119,6 +120,11 @@ Not run. v2 makes no claim to predict better than v1 or `Config()`, so `Config()
 
 None: no OPEN rating has been published, so there is nothing to shift.
 
+### Fingerprints
+
+- Parameter fingerprint on this engine: `90cd033631e6dc04`. `Config().parameter_fingerprint()` is `1058623faf5d9367`.
+- No evaluation recorded a fingerprint for v2, since none fitted it.
+
 ### Evidence
 
-Issue #249 records the decision. `tests/test_v2_units.py` checks on synthetic matches, side-out and rally, that v1 and v2 give the same predictions, RD, and reliability, and that each v2 rating is `3.0 + 2.28 * (v1 rating - 3.5)`. It also checks that this stops holding once a rating reaches the minimum.
+Issue #249 records the decision. `tests/test_v2_units.py` checks on synthetic matches, side-out and rally, that v1 and v2 give the same predictions, RD, and reliability, and that each v2 rating is `3.0 + 2.28 * (v1 rating - 3.5)`. It also checks a gap filter and a seed, each with and without the change of units, and that the match stops once a rating reaches the minimum.

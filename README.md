@@ -16,7 +16,7 @@ The reference rating engine for [OPEN](https://github.com/openpickleball), the O
 
 The engine can be gamed, and it rates fixed partnerships poorly. The OPEN evaluation found the problems below by simulating leagues of invented players whose true skill was known, then comparing their ratings with that skill. They show what the engine does in each situation, not how often it happens in real play. Each finding comes from 20 simulated runs of one fixed setup, on a pre-1.0 build of the engine (0.3.0.dev0).
 
-Every rating amount below is on one common scale, the one `Config()` uses, so the two configurations can be compared. To read an amount as a `v1` rating, divide it by 2.9. `v2` was not simulated. It is `v1` in other units, so a `v1` finding holds for it as long as every player starts new and no rating reaches a bound under either set. To read an amount as a `v2` rating then, divide it by about 1.27.
+Every rating amount below is on one common scale, the one `Config()` uses, so the two configurations can be compared. To read an amount as a `v1` rating, divide it by 2.9. `v2` was not simulated. It is `v1` in other units, so a `v1` finding holds for it under the conditions in [the model](https://github.com/openpickleball/engine/blob/main/docs/model.md#what-a-rating-means) ("Scale and K together"). To read an amount as a `v2` rating then, divide it by about 1.27.
 
 - **Regular partners end up with the same rating.** Two players who always play together get the same updates, so they hold the same rating, and the engine cannot tell who is carrying whom. When a weaker and a stronger player (true gap 1.6) always partnered, the weaker one ended about 0.8 too high and the stronger one about 0.8 too low: both landed in the middle. Reliability gave no warning. The partner gap filter (`Config.max_doubles_partner_gap`) cannot catch this, because the two hold the same rating. Set to a gap of 1.0 (0.345 in a `v1` config), it rejected 29% of the honest matches in that league under `v1` and 6% under `Config()`, and the weaker partner stayed about as overrated.
 - **Losing on purpose is not detected.** An established player who threw 15 matches, losing every game 11-0, dropped by about 1.9 under `v1` and 0.8 under `Config()`. After 60 more honest matches, the player was still more than 0.25 below their earlier place relative to the pool in most runs (12 of 20 under `v1`, 16 of 20 under `Config()`). Uncertainty and reliability did not change, so nothing flagged it.
@@ -117,6 +117,8 @@ print(summary.rating, summary.reliability, summary.imported_reliability)
 ```
 
 `RatingEngine()` with no config uses the `Config()` placeholders, which carry no declared gap meaning, and `v2` is the newest published set (see [What a rating means](#what-a-rating-means) and [PARAMETERS.md](https://github.com/openpickleball/engine/blob/main/PARAMETERS.md)). Under `v2` a rating can go below 2.0, so show players `shown_rating(summary.rating)`.
+
+`v2` and `shown_rating` need a release after 1.1.0. Release 1.1.0 and earlier ones do not have them. With 1.1.0, load `v1`.
 
 `result.reason` is `None` when the match counted and a `RejectionReason` when it did not. Authoritative ratings come from `replay(ledger, cfg=Config.published("v2"), as_of=...)`, with the same config as the live engine. Live updates between replays are provisional. See [`examples/`](https://github.com/openpickleball/engine/tree/main/examples) for a fuller example.
 

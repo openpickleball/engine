@@ -1,13 +1,14 @@
 """Parameter set v2 is v1 in other units, with a 3.0 start (issue #249).
 
 v2 multiplies v1's scales and K by 2.28, moves the start from 3.5 to 3.0,
-and moves the minimum from 2.0 to 0.0. While no rating reaches a bound and
-every player starts new, both sets give the same predictions, and a v2
+and moves the minimum from 2.0 to 0.0. Under the conditions in docs/model.md
+("Scale and K together"), both sets give the same predictions, and a v2
 rating is 3.0 + 2.28 * (v1 rating - 3.5). All ids are synthetic.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import random
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ import pytest
 
 from open_engine import (
     Config,
+    ExternalRatingSnapshot,
     GameFormat,
     Match,
     MatchType,
@@ -197,3 +199,61 @@ def test_a_rating_that_reaches_the_minimum_breaks_the_match() -> None:
     assert v2.clamped
     assert v2.engine.state("unit-low", RatingFormat.SINGLES).rating == 0.0
     assert max(abs(a - b) for a, b in zip(v1.shares, v2.shares, strict=True)) > 1e-3
+
+
+@pytest.mark.parametrize(("factor", "counted"), [(FACTOR, 6), (1.0, 1)])
+def test_a_gap_filter_moves_with_the_units(factor: float, counted: int) -> None:
+    # v1 counts all six under a filter of 0.5. v2 does only when it is multiplied too.
+    matches = [
+        Match(
+            f"unit-gap{index}",
+            ("unit-a",),
+            ("unit-b",),
+            ((11, 4),),
+            START + timedelta(days=index),
+            RatingFormat.SINGLES,
+            match_type=MatchType.TOURNAMENT,
+        )
+        for index in range(6)
+    ]
+    v1 = RatingEngine(dataclasses.replace(Config.published("v1"), max_singles_rating_gap=0.5))
+    v2 = RatingEngine(
+        dataclasses.replace(Config.published("v2"), max_singles_rating_gap=0.5 * factor)
+    )
+    assert sum(v1.record(match).counted for match in matches) == 6
+    assert sum(v2.record(match).counted for match in matches) == counted
+
+
+def _seeded_shares(label: str, ratings: tuple[float, float]) -> list[float]:
+    """Team A's share before each of ten matches, with one seeded player on each team."""
+    engine = RatingEngine(Config.published(label))
+    for pid, rating in zip(("unit-a", "unit-b"), ratings, strict=True):
+        snapshot = ExternalRatingSnapshot("syn-source", rating, START - timedelta(days=30), 80.0)
+        engine.seed_external_rating(pid, RatingFormat.DOUBLES, snapshot)
+    teams = (("unit-a", "unit-c"), ("unit-b", "unit-d"))
+    shares = []
+    for index in range(10):
+        match = Match(
+            f"unit-seed{index}",
+            *teams,
+            ((11, 4 + index % 5),),
+            START + timedelta(days=index),
+            RatingFormat.DOUBLES,
+            match_type=MatchType.LEAGUE,
+        )
+        for pid in ("unit-c", "unit-d"):
+            engine.seed_provisional_rating(pid, RatingFormat.DOUBLES)
+        shares.append(
+            engine.predict_point_share(*teams, RatingFormat.DOUBLES, ScoringType.SIDE_OUT)
+        )
+        result = engine.record(match)
+        assert result.counted and not result.clamped
+    return shares
+
+
+def test_a_seed_rating_is_re_expressed_in_the_new_units() -> None:
+    v1 = _seeded_shares("v1", (4.25, 4.05))
+    as_it_is = _seeded_shares("v2", (4.25, 4.05))
+    moved = _seeded_shares("v2", (3.0 + FACTOR * 0.75, 3.0 + FACTOR * 0.55))
+    assert moved == pytest.approx(v1, abs=TOLERANCE)
+    assert (round(v1[0], 3), round(as_it_is[0], 3)) == (0.557, 0.525)
