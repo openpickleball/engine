@@ -34,7 +34,7 @@ Domain skills: superpowers:test-driven-development: invoke. Framework, UI, API, 
 
 ## Risks
 
-- **The claim that no value is chosen to bring OPEN ratings closer to an external rating** (`docs/model.md`, README) named every published set. It now names `Config()` and `v1`, and says what `v2`'s scale and start are: the maintainer's judgment, not fitted to an external rating.
+- **The claim that no value is chosen to bring OPEN ratings closer to an external rating** (`docs/model.md`, README) named every published set. It now names `Config()` and `v1`, and says what `v2`'s scale and start are: the maintainer's judgment, as the issue records. `CLAUDE.md` keeps its sentence unscoped, as the rule for choosing values from here on.
 - Equal predictions hold only under conditions: no rating reaches a bound, gap filters that are on move by the same factor, and seed ratings are re-expressed in the new units. `docs/model.md` ("Scale and K together") states the full list once, and the other docs point to it. `test_v2_units.py` checks each one.
 - Release 1.1.0 on PyPI has neither `v2` nor `shown_rating`. The README says so next to the quick start.
 - `shown_rating` is for sets whose minimum is below 2.0. Under `v1` it would change ratings from 2.0 to 2.5, so the docs say not to use it there.
