@@ -146,6 +146,7 @@ Rating:
 - `ledger_order`: the sort key that sets the order of play in a ledger.
 - `reliability`: OPEN-earned reliability (0 to 100) for one rating state, from RD and partner and opponent variety. `PlayerSummary.reliability` also applies the network connectivity cap when `Config.connectivity_reliability_cap` is set, and stays below a nonzero `Config.established_reliability_threshold` until the state has `Config.established_min_verified_matches` verified matches.
 - `expected_point_share`: team A's expected share of points from two team ratings and a scale.
+- `shown_rating`: the rating to show a player for a real one, never below 2.0. A rating of 2.5 or more is shown as it is, and a lower one is compressed into 2.0 to 2.5. It is for display only (see [The shown rating](https://github.com/openpickleball/engine/blob/main/docs/model.md#the-shown-rating)).
 
 Inputs:
 
@@ -199,7 +200,7 @@ Errors (every class is a `ValueError`). [Errors](https://github.com/openpickleba
 - `InvalidSeedError`: an external or replay seed cannot initialize a rating.
 - `PlayerError`: a player identity, account link, or external identity is not valid.
 - `UnknownPlayerError`: a `PlayerError` for a player id with no player record.
-- `EvaluationError`: an evaluation, fit, or win probability cannot be computed.
+- `EvaluationError`: an evaluation, fit, win probability, or shown rating cannot be computed.
 - `ReferenceDateError`: no usable reference date to measure inactivity and reliability at.
 - `LedgerConflictError`: ledger rows share a `match_id` but differ. Its `match_ids` lists them.
 - `SnapshotError`: a snapshot cannot be loaded or resumed from.

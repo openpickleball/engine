@@ -146,6 +146,21 @@ This meaning is fixed by declaration: the scale in `v1` is declared, not fitted,
 
 **No tuning toward an external rating.** No `Config` value is chosen to bring OPEN ratings closer to an external rating. A default that changes a rating or a prediction changes only when out-of-sample prediction supports it, or for an integrity reason (manipulation resistance, determinism, provenance, or input validation).
 
+## The shown rating
+
+`shown_rating`. The number an app shows a player for a real rating `R`, when the parameter set's `min_rating` is below 2.0:
+
+```
+shown = R                                   when R >= 2.5
+shown = 2.0 + 0.5 * exp((R - 2.5) / 0.5)    when R < 2.5
+```
+
+A shown rating is never below 2.0, and a lower rating is never shown above a higher one. Two ratings that are very close or very low can be shown as the same number, more often once an app rounds them.
+
+It is for display only. The engine never calls it: every rating, prediction, and update uses the real rating, and `PlayerSummary.rating`, `MatchResult.deltas`, and `PlayerUpdate` hold real ratings and real changes. Keep the real rating, and never feed a shown one back to the engine. To show a change next to shown ratings, subtract the shown rating before from the shown rating after. Below 2.5 that is smaller than the real change.
+
+A gap between two shown ratings below 2.5 is smaller than the real gap, so the meaning of a gap holds for shown ratings only from 2.5 up. Do not use `shown_rating` with a `min_rating` of 2.0 or more, such as in `Config()` and `v1`. No rating is below 2.0 there, and it would only change the ratings from 2.0 to 2.5.
+
 ## Match performance
 
 `_actual_point_share`. Team A's performance in the match:
@@ -443,7 +458,7 @@ Every `Config` field the math reads, with its default. Status says what the defa
 
 Two fields are version labels that change no rating and are not in the table. `version` names the release. `params_version` (default `None`) names a published parameter set as `v<N>`, such as `v1`; `None` means the config is not one. Both labels are in `fingerprint()` and left out of `parameter_fingerprint()`. The defaults above are not a published set. The published sets ship in the package (`src/open_engine/params/`), listed in [PARAMETERS.md](../PARAMETERS.md). `Config.published(label)` loads one through `Config.from_parameter_set`, after checking its label and values against the sets this release publishes, so a new set needs an engine release that adds it (see [Maintenance and parameter versioning](parameters.md)). Set `v1` changes four values: `scale_by_scoring`, `win_calibration_by_scoring`, `k_min`, and `k_max`. The valid range of each field is in [Config validation](behavior.md#config-validation).
 
-The engine also has fixed constants in `_math.py`, each with a comment saying why it has its value: the expected-share exponent clamp (12), the reliability blend (0.60 and 0.40), the clamp detection tolerance (1e-12), the visible rounding loss (5e-6), the match `reliability_path` assumes (league, best of 3 played to three games, to 11) and the most matches it counts (1,000), and the reported decimal places (5 for `MatchResult` numbers, 3 for `PlayerSummary.rating`, 4 for `PlayerSummary.rd`, 1 for reliability). The win probability clip (1e-6) is `PROBABILITY_CLIP` in `winprob.py`. They are not `Config` fields, so the fingerprint does not record them. A change to one changes the engine itself, so it needs a release and a changelog entry.
+The engine also has fixed constants in `_math.py`, each with a comment saying why it has its value: the expected-share exponent clamp (12), the shown rating's minimum (2.0) and the rating it starts to compress below (2.5), the reliability blend (0.60 and 0.40), the clamp detection tolerance (1e-12), the visible rounding loss (5e-6), the match `reliability_path` assumes (league, best of 3 played to three games, to 11) and the most matches it counts (1,000), and the reported decimal places (5 for `MatchResult` numbers, 3 for `PlayerSummary.rating`, 4 for `PlayerSummary.rd`, 1 for reliability). The win probability clip (1e-6) is `PROBABILITY_CLIP` in `winprob.py`. They are not `Config` fields, so the fingerprint does not record them. A change to one changes the engine itself, so it needs a release and a changelog entry.
 
 ## Assumptions
 

@@ -6,6 +6,10 @@ The engine is the reference implementation of the OPEN rating method. Its output
 
 ## [Unreleased]
 
+### Added
+
+- `shown_rating(rating)`, the rating an app shows a player for a real one, for a parameter set whose `min_rating` is below 2.0. A rating of 2.5 or more is shown as it is. A lower one is shown as `2.0 + 0.5 * exp((rating - 2.5) / 0.5)`, so nothing is shown below 2.0 and no lower rating is shown above a higher one. It raises `EvaluationError` unless the rating is exactly an int or a float that is finite as a float. It is for display only: the engine never calls it, and it changes no rating or prediction. See `docs/model.md`, "The shown rating" (issue #249).
+
 ## [1.1.0] - 2026-12-25
 
 **Ratings can change in this release.** Two rules for self-reported matches are stricter, for integrity: one repeat limit covers all doubles formats together, and a live engine counts repeats on both sides of a match's date ("Security" below). `parameter_fingerprint()` does not show either change, since no parameter changed. After upgrading, rebuild every rating with a full replay. A snapshot from 1.0.0 does not load.
