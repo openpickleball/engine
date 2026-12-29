@@ -45,7 +45,7 @@ The package is on PyPI. Install it with:
 pip install openpickleball-engine
 ```
 
-To reproduce a result, such as an evaluation, pin the exact version (`openpickleball-engine==1.1.0`). The package's outputs are not OPEN ratings.
+To reproduce a result, such as an evaluation, pin the exact version (`openpickleball-engine==1.2.0`). The package's outputs are not OPEN ratings.
 
 After 1.0.0, the GitHub releases that the release workflow creates come with signed provenance, which shows the commit and workflow each file was built from. [Verifying a release](https://github.com/openpickleball/engine/blob/main/docs/releasing.md#verifying-a-release) has the commands to check it.
 
@@ -118,7 +118,7 @@ print(summary.rating, summary.reliability, summary.imported_reliability)
 
 `RatingEngine()` with no config uses the `Config()` placeholders, which carry no declared gap meaning, and `v2` is the newest published set (see [What a rating means](#what-a-rating-means) and [PARAMETERS.md](https://github.com/openpickleball/engine/blob/main/PARAMETERS.md)). Under `v2` a rating can go below 2.0, so show players `shown_rating(summary.rating)`.
 
-`v2` and `shown_rating` need a release after 1.1.0. Release 1.1.0 and earlier ones do not have them. With 1.1.0, load `v1`.
+`v2` and `shown_rating` need release 1.2.0 or later. With 1.1.0, load `v1`.
 
 `result.reason` is `None` when the match counted and a `RejectionReason` when it did not. Authoritative ratings come from `replay(ledger, cfg=Config.published("v2"), as_of=...)`, with the same config as the live engine. Live updates between replays are provisional. See [`examples/`](https://github.com/openpickleball/engine/tree/main/examples) for a fuller example.
 

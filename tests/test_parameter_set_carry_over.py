@@ -53,7 +53,10 @@ PARAMS_DIR = ROOT / "src" / "open_engine" / "params"
 # set starts with an empty row, since no release has shipped it yet. The pull
 # request for a release adds each set's current fingerprint when its row does
 # not end with it (docs/releasing.md). Only append.
-RELEASED: dict[str, tuple[str, ...]] = {"v1": ("f9149f3c38a01efc",), "v2": ()}
+RELEASED: dict[str, tuple[str, ...]] = {
+    "v1": ("f9149f3c38a01efc",),
+    "v2": ("90cd033631e6dc04",),
+}
 
 # Labels a major version retired (rule 4 in docs/parameters.md). A retired
 # label is never published again. Its row in RELEASED, its entries in the
