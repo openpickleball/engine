@@ -51,7 +51,16 @@ After 1.0.0, the GitHub releases that the release workflow creates come with sig
 
 ## Setup and tests
 
-To work on the engine, install it from a local checkout:
+To work on the engine, [install uv](https://docs.astral.sh/uv/getting-started/installation/), then run the following from a local checkout:
+
+```bash
+uv sync --locked --extra dev
+source .venv/bin/activate
+```
+
+This installs the same tool versions that CI's lint and test jobs use, as recorded in `uv.lock` and checked by hash.
+
+Alternatively, you can use pip. On Debian and Ubuntu, you may need to use `python3` instead of `python` and install the `python3-venv` package before creating the virtual environment.
 
 ```bash
 python -m venv .venv
@@ -59,14 +68,9 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-CI's lint and test jobs install the exact tool versions in `uv.lock`, checked by hash. To use the same tool versions, install with [uv](https://docs.astral.sh/uv/) instead:
-
-```bash
-uv sync --locked --extra dev
-source .venv/bin/activate
-```
-
 After changing the dependencies in `pyproject.toml`, run `uv lock`. To move to newer versions, run `uv lock --upgrade`. Commit `uv.lock` with the change: CI's Install step fails if it is out of date, sometimes with an error that `hatchling` is missing.
+
+The test suite takes about 90 seconds to run.
 
 Run the tests, linter, formatter, and type checker:
 
