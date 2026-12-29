@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "openpickleball-engine"
 dynamic = ["version"]
-description = "Reference rating engine for OPEN, the Open Pickleball Evaluation Network (reference implementation; outputs are provisional and are not OPEN ratings)"
+description = "Reference rating engine for OPEN, the Open Pickleball Evaluation Network (reference implementation; outputs can change and are not OPEN ratings)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-or-later"

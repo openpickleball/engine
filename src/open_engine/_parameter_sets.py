@@ -6,8 +6,8 @@ call this module. It never builds a Config: from_parameter_set() does, from the
 values this module returns, and then checks that they hash to the recorded
 fingerprint.
 
-Reference implementation: outputs are not OPEN ratings, and ratings are
-provisional (see "Status" in docs/behavior.md).
+Reference implementation: outputs are not OPEN ratings, and ratings can
+change (see "Status" in docs/behavior.md).
 """
 
 from __future__ import annotations

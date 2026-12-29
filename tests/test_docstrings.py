@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import re
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,21 @@ import open_engine.engine as engine_module
 MODULE_DOC_MAX_LINES = 40
 PUBLIC_DOC_MAX_LINES = 30
 SUMMARY_MAX_CHARS = 100
-SOURCE_MODULES = sorted((Path(__file__).parents[1] / "src" / "open_engine").glob("*.py"))
+REPO_ROOT = Path(__file__).parents[1]
+SOURCE_MODULES = sorted((REPO_ROOT / "src" / "open_engine").glob("*.py"))
+STATUS_DOCS = [
+    REPO_ROOT / "README.md",
+    REPO_ROOT / "PARAMETERS.md",
+    REPO_ROOT / "pyproject.toml",
+    REPO_ROOT / "docs" / "behavior.md",
+    REPO_ROOT / "docs" / "model.md",
+    REPO_ROOT / "docs" / "parameters.md",
+]
+# The old label for every rating (issue #252). It must not match the technical uses:
+# a live update between replays, or a player's provisional state.
+OLD_LABEL = re.compile(
+    r"(ratings|outputs) are provisional|as (a )?provisional rating", re.IGNORECASE
+)
 
 
 def _public_objects() -> list[tuple[str, object]]:
@@ -60,8 +75,8 @@ def test_module_docstring_keeps_the_status_label() -> None:
     text = " ".join(doc.split())
     assert "Status: reference implementation." in text
     assert "The outputs are not OPEN ratings." in text
-    assert "Ratings are provisional" in text
-    assert "An app may show the outputs to players only as provisional ratings" in text
+    assert "Ratings can change" in text
+    assert '"Pilot rating"' in text
     assert "openpickleball/evaluation" in text
     assert "forthcoming" not in text
     assert "Do not use this engine to rate real players" not in text
@@ -76,6 +91,17 @@ def test_every_module_docstring_carries_the_status_label(path: Path) -> None:
     assert "not OPEN ratings" in text, path.name
     assert "without notice" not in text, path.name
     assert "demonstration" not in text.lower(), path.name
+
+
+@pytest.mark.parametrize(
+    "path",
+    STATUS_DOCS + SOURCE_MODULES,
+    ids=[path.relative_to(REPO_ROOT).as_posix() for path in STATUS_DOCS + SOURCE_MODULES],
+)
+def test_no_file_labels_every_rating_provisional(path: Path) -> None:
+    text = " ".join(path.read_text(encoding="utf-8").split())
+    found = [match.group() for match in OLD_LABEL.finditer(text)]
+    assert found == [], path.name
 
 
 def test_module_docstring_stays_short_and_points_to_the_docs() -> None:

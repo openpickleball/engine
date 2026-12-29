@@ -4,8 +4,8 @@ Prequential evaluation and calibration.
 It holds prequential_predictions, evaluate, group_win_predictions, fit_scale,
 and fit_win_calibration.
 
-Reference implementation: outputs are not OPEN ratings, and ratings are
-provisional (see "Status" in docs/behavior.md).
+Reference implementation: outputs are not OPEN ratings, and ratings can
+change (see "Status" in docs/behavior.md).
 """
 
 from __future__ import annotations
