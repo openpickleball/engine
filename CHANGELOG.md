@@ -15,6 +15,7 @@ The engine is the reference implementation of the OPEN rating method. Its output
 ### Changed
 
 - The README quick start and `examples/basic_match.py` load `v2` in place of `v1` (issue #249).
+- The docs, the module docstrings, and the package description no longer call every rating provisional. They say that ratings can change and that the outputs are not OPEN ratings. An app that shows the pilot ratings OPEN serves labels each one "Pilot rating". The safeguards for showing outputs to players stay the same, and a live update between replays is still called provisional. PyPI shows the new description and README from the next release. No code, API name, or output changes (issue #252).
 
 ## [1.1.0] - 2026-12-25
 

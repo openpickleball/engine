@@ -1,8 +1,9 @@
 """OPEN (Open Pickleball Evaluation Network) rating engine.
 
-Reference implementation: outputs are not OPEN ratings, and ratings are
-provisional (see "Status" in docs/behavior.md). An app may show them to
-players only as provisional ratings, with the safeguards that "Status" lists.
+Reference implementation: outputs are not OPEN ratings, and ratings can
+change (see "Status" in docs/behavior.md). An app may show them to players
+with the safeguards that "Status" lists. An app that shows the pilot ratings
+OPEN serves labels each one "Pilot rating".
 """
 
 from ._errors import (

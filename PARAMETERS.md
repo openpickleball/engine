@@ -4,7 +4,7 @@ This register lists every published parameter set in `src/open_engine/params/`, 
 
 A release that adds a `Config` field gives each set a new parameter fingerprint and changes none of its values. Each set lists its current fingerprint and every earlier one, and all of them name the same values ([The carry-over rule](docs/parameters.md#the-carry-over-rule)). A new set stays within the [change caps](docs/parameters.md#change-caps), or its entry records each move past a cap, the evidence, and the reason.
 
-Status: reference implementation. The engine's output is not an OPEN rating, and no OPEN rating is live. Ratings are provisional: they come from one club's closed pool, pools that share no players are not comparable, and parameters are retuned on a published schedule ([docs/parameters.md](docs/parameters.md#schedule)). A published parameter set does not change that.
+Status: reference implementation. The engine's output is not an OPEN rating, and no OPEN rating is live. Ratings can change: parameters are retuned on a published schedule ([docs/parameters.md](docs/parameters.md#schedule)). The ratings come from one club's closed pool, and ratings from pools that share no players are not comparable. A published parameter set does not change that.
 
 ## v1
 

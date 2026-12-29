@@ -4,11 +4,11 @@
 
 The reference rating engine for [OPEN](https://github.com/openpickleball), the Open Pickleball Evaluation Network.
 
-> **Project status:** This engine is the reference implementation of the OPEN rating method. Its outputs are not OPEN ratings. An app may show them to players only as provisional ratings: never called OPEN ratings, with reliability shown beside each one, and rebuilt by full replay when parameters are retuned ([safeguards](https://github.com/openpickleball/.github/issues/14)). OPEN is in early development, and no OPEN rating is live.
+> **Project status:** This engine is the reference implementation of the OPEN rating method. Its outputs are not OPEN ratings, and they can change. An app may show them to players if it never calls them OPEN ratings, shows reliability beside each one, and rebuilds them by full replay when parameters are retuned ([safeguards](https://github.com/openpickleball/.github/issues/14)). An app that shows the pilot ratings OPEN serves labels each one "Pilot rating", not "provisional". OPEN is in early development. No official OPEN rating is live. Pilot ratings are unofficial and can change.
 >
 > The engine was evaluated on one club's closed pool: 1,601 doubles matches among 189 players. The [published evaluation](https://github.com/openpickleball/evaluation) describes it, limitations first. Parameter set `v1` did not pass the gain bar of the rule for changing defaults, so the `Config()` defaults remain placeholders, and `v1` is loaded explicitly ([parameters](https://github.com/openpickleball/engine/blob/main/docs/parameters.md)). Parameter set `v2` is `v1` in other rating units, not a more accurate set, and it is loaded explicitly too.
 >
-> Ratings are provisional. They come from one club's closed pool. Ratings from pools that share no players are not comparable. Parameters are retuned on a published [schedule](https://github.com/openpickleball/engine/blob/main/docs/parameters.md#schedule) (issue #48).
+> Ratings can change. They come from one club's closed pool. Ratings from pools that share no players are not comparable. Parameters are retuned on a published [schedule](https://github.com/openpickleball/engine/blob/main/docs/parameters.md#schedule) (issue #48).
 >
 > The engine has known weaknesses, such as regular partners sharing one rating, no check for deliberate losing, and no limit on made-up league matches between colluding accounts. Read [Known limitations](#known-limitations) before relying on it.
 
