@@ -76,6 +76,7 @@ def test_module_docstring_keeps_the_status_label() -> None:
     assert "Status: reference implementation." in text
     assert "The outputs are not OPEN ratings." in text
     assert "Ratings can change" in text
+    assert "An app may show the outputs to players with the safeguards" in text
     assert '"Pilot rating"' in text
     assert "openpickleball/evaluation" in text
     assert "forthcoming" not in text
