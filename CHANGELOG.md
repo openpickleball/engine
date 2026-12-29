@@ -6,6 +6,10 @@ The engine is the reference implementation of the OPEN rating method. Its output
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-29
+
+**No rating changes unless you load `v2`.** `v1` and `Config()` give the same ratings and predictions as in 1.1.0. Moving to `v2` changes every rating, since its units are different: rebuild every rating with a full replay, and never compare a `v1` rating with a `v2` one. A snapshot from 1.1.0 does not load, whichever set you use.
+
 ### Added
 
 - `shown_rating(rating)`, the rating an app shows a player for a real one, for a parameter set whose `min_rating` is below 2.0. A rating of 2.5 or more is shown as it is. A lower one is shown as `2.0 + 0.5 * exp((rating - 2.5) / 0.5)`, so nothing is shown below 2.0 and no lower rating is shown above a higher one. It raises `EvaluationError` unless the rating is exactly an int or a float that is finite as a float. It is for display only: the engine never calls it, and it changes no rating or prediction. See `docs/model.md`, "The shown rating" (issue #249).
@@ -15,7 +19,7 @@ The engine is the reference implementation of the OPEN rating method. Its output
 ### Changed
 
 - The README quick start and `examples/basic_match.py` load `v2` in place of `v1` (issue #249).
-- The docs, the module docstrings, and the package description no longer call every rating provisional. They say that ratings can change and that the outputs are not OPEN ratings. An app that shows the pilot ratings OPEN serves labels each one "Pilot rating". The safeguards for showing outputs to players stay the same, and a live update between replays is still called provisional. PyPI shows the new description and README from the next release. No code, API name, or output changes (issue #252).
+- The docs, the module docstrings, and the package description no longer call every rating provisional. They say that ratings can change and that the outputs are not OPEN ratings. An app that shows the pilot ratings OPEN serves labels each one "Pilot rating". The safeguards for showing outputs to players stay the same, and a live update between replays is still called provisional. PyPI shows the new description and README from this release. No code, API name, or output changes (issue #252).
 
 ## [1.1.0] - 2026-12-25
 
@@ -312,7 +316,8 @@ The first dev release, published to TestPyPI.
 - First demonstration release of the `openpickleball-engine` package (`open_engine`), with no runtime dependencies, for Python 3.10 and later.
 - A basic match example in `examples/basic_match.py`.
 
-[Unreleased]: https://github.com/openpickleball/engine/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/openpickleball/engine/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/openpickleball/engine/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/openpickleball/engine/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/openpickleball/engine/compare/v0.3.0.dev0...v1.0.0
 [0.3.0.dev0]: https://github.com/openpickleball/engine/compare/v0.1.0...v0.3.0.dev0
