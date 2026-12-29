@@ -5,8 +5,9 @@ Status: reference implementation. The outputs are not OPEN ratings. The
 engine was evaluated on one club's closed pool (1,601 doubles matches, 189
 players), in https://github.com/openpickleball/evaluation. Ratings can change:
 parameters are retuned on a published schedule (docs/parameters.md). Pools that
-share no players are not comparable. Apps label the pilot ratings OPEN serves
-"Pilot rating" and keep the safeguards in docs/behavior.md, "Status".
+share no players are not comparable. An app may show the outputs to players
+with the safeguards in docs/behavior.md, "Status". An app that shows the pilot
+ratings OPEN serves labels each one "Pilot rating".
 
 This is a transparent, configurable rating engine. It is not a reproduction of
 any proprietary rating algorithm. It supports ratings seeded from a verified
@@ -37,8 +38,7 @@ reliability display, snapshots, and the rest) and the requirements the backend
 must meet. Many public docstrings name the section of docs/behavior.md that
 holds their edge cases. Neither page ships with the package. They are
 at https://github.com/openpickleball/engine/blob/main/docs/model.md and
-https://github.com/openpickleball/engine/blob/main/docs/behavior.md, and each
-docstring's "docs/behavior.md" means the second page.
+https://github.com/openpickleball/engine/blob/main/docs/behavior.md.
 """
 
 from __future__ import annotations
