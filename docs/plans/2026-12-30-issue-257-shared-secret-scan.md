@@ -36,7 +36,7 @@ The reusable `secrets` workflow of openpickleball/.github, released as v1.1.0, h
 
 - The shared workflow uses `$/actions/secret-scan`, which must resolve to openpickleball/.github at the pinned commit, not to this repository. The pull request's own run proves it.
 - The pinned commit is wrong. Compare it with what the `v1.1.0` tag resolves to.
-- The job reads only part of the history. The run's log must show a commit count that matches the history of the checked-out commit.
+- The job reads only part of the history. The run's log must show a commit count that matches the history of the checked-out commit. gitleaks counts only commits whose log shows a change, so the count leaves out empty commits and merges that changed nothing by hand. On 2026-12-30 it was 376 at the plan's commit, `4a809f1`: 404 commits, less 27 merges and one empty commit.
 
 ## Proof
 
