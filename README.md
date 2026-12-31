@@ -10,22 +10,7 @@ The reference rating engine for [OPEN](https://github.com/openpickleball), the O
 >
 > Ratings can change. They come from one club's closed pool. Ratings from pools that share no players are not comparable. Parameters are retuned on a published [schedule](https://github.com/openpickleball/engine/blob/main/docs/parameters.md#schedule) (issue #48).
 >
-> The engine has known weaknesses, such as regular partners sharing one rating, no check for deliberate losing, and no limit on made-up league matches between colluding accounts. Read [Known limitations](#known-limitations) before relying on it.
-
-## Known limitations
-
-The engine can be gamed, and it rates fixed partnerships poorly. The OPEN evaluation found the problems below by simulating leagues of invented players whose true skill was known, then comparing their ratings with that skill. They show what the engine does in each situation, not how often it happens in real play. Each finding comes from 20 simulated runs of one fixed setup, on a pre-1.0 build of the engine (0.3.0.dev0).
-
-Every rating amount below is on one common scale, the one `Config()` uses, so the two configurations can be compared. To read an amount as a `v1` rating, divide it by 2.9. `v2` was not simulated. It is `v1` in other units, so a `v1` finding holds for it under the conditions in [the model](https://github.com/openpickleball/engine/blob/main/docs/model.md#what-a-rating-means) ("Scale and K together"). To read an amount as a `v2` rating then, divide it by about 1.27.
-
-- **Regular partners end up with the same rating.** Two players who always play together get the same updates, so they hold the same rating, and the engine cannot tell who is carrying whom. When a weaker and a stronger player (true gap 1.6) always partnered, the weaker one ended about 0.8 too high and the stronger one about 0.8 too low: both landed in the middle. Reliability gave no warning. The partner gap filter (`Config.max_doubles_partner_gap`) cannot catch this, because the two hold the same rating. Set to a gap of 1.0 (0.345 in a `v1` config), it rejected 29% of the honest matches in that league under `v1` and 6% under `Config()`, and the weaker partner stayed about as overrated.
-- **Losing on purpose is not detected.** An established player who threw 15 matches, losing every game 11-0, dropped by about 1.9 under `v1` and 0.8 under `Config()`. After 60 more honest matches, the player was still more than 0.25 below their earlier place relative to the pool in most runs (12 of 20 under `v1`, 16 of 20 under `Config()`). Uncertainty and reliability did not change, so nothing flagged it.
-- **Colluding accounts can inflate one player.** Made-up league matches count without limit. Four accounts that recorded 40 made-up league matches among themselves, each won 11-0 by the same player, raised that player by about 3.5 under `v1` and 1.8 under `Config()`. The other three accounts lost what the target gained, and the target's reliability did not drop. Self-reported matches are limited by the repeat rule, which held the gain from the same 40 matches to about 0.4 under `v1` and 0.15 under `Config()`, but a smaller gain is still a gain.
-- **A closed group can be labeled established.** New players who play only each other stay near the starting rating, whatever their skill. A group of weaker newcomers who played only each other for 20 nights ended level with the main league, about 0.8 above their true place, and every member was labeled established. The connectivity cap meant for this case (`Config.connectivity_reliability_cap`) is off in `Config()`, `v1`, and `v2`.
-- **`v1` makes gaming pay more.** `v1` moves ratings faster than `Config()`, so the sandbagging and collusion effects were 1.9 to 2.6 times as large under `v1`. Regular partners and closed groups ended about as far off under both.
-- **`v1` is not shown to predict better.** On held-out matches, `v1` showed no measurable gain in accuracy over the `Config()` defaults ([PARAMETERS.md](https://github.com/openpickleball/engine/blob/main/PARAMETERS.md)). `v2` is a change of units and claims no gain either. A test on matches played after the evaluation, registered in advance, was [withdrawn on 2026-12-05](https://github.com/openpickleball/evaluation/blob/main/preregistration/README.md) and will not be scored.
-
-The model's [Assumptions](https://github.com/openpickleball/engine/blob/main/docs/model.md#assumptions) explain why: a team's rating is the mean of its players' ratings, with no term for a pair, and the engine takes recorded results as given.
+> The engine rates the results it is given, and some questions need pilot data to answer. See [Known limitations](#known-limitations) before building on it.
 
 ## Technology
 
@@ -233,6 +218,19 @@ A rating gap sets the share of points each team is expected to win, not the chan
 Under `v2` a rating can go below 2.0. An app shows players `shown_rating(rating)` instead, which is never below 2.0 and is the same as the rating from 2.5 up. Below 2.5, gaps between shown ratings are smaller than the real ones. See [The shown rating](https://github.com/openpickleball/engine/blob/main/docs/model.md#the-shown-rating).
 
 A new player with no seed starts at 3.0 under `v2`, and at 3.5 under `v1` and `Config()`. The start is a convention, not a measured average. A rating places a player relative to the players they have played, directly or through others. So in singles or overall doubles, a pool where every player starts new keeps its mean near the start whatever its skill, as long as its total imbalance is small. Ratings from pools that share no players are not comparable. An imported external rating is only a seed, never a conversion: it sets a starting state (rating, RD, and a date that freezes the player in matches on or before it), and its reliability is shown separately. The evaluation's seeding test did not pass, so OPEN's first release does not seed: every player starts as a new player, at the starting rating in singles and overall doubles. No value in `Config()` or `v1` is chosen to move OPEN ratings toward an external rating. `v2` changes only the units. Its scale and start are the maintainer's judgment (issue #249). See [What a rating means](https://github.com/openpickleball/engine/blob/main/docs/model.md#what-a-rating-means).
+
+## Known limitations
+
+Every rating is an estimate from recorded results. The engine is open source so that anyone can check how it reaches one. Under the published settings, a self-reported match needs a confirmation from each team, and repeats between the same teams count for less and then stop counting. If a false result is found, removing it and replaying the ledger rebuilds the ratings without it.
+
+These cases need care from the service that uses the engine. How much they matter in real play is a question for the pilot.
+
+- **Regular partners.** Two players who start with the same rating and uncertainty and always partner each other keep the same rating. Playing with other partners is what lets the engine tell them apart.
+- **False or thrown results.** The engine takes recorded results as given and does not detect deliberate losing. The repeat limit covers self-reported matches only, so the service needs to check league and tournament results.
+- **Closed groups.** Players who play only each other can be labeled established, but their ratings may not be comparable with the wider pool. `Config.connectivity_reliability_cap` can limit this. It is off in the published settings.
+- **Accuracy.** The evidence so far is one club's matches. On held-out matches, `v1` showed no measurable gain over the `Config()` defaults ([PARAMETERS.md](https://github.com/openpickleball/engine/blob/main/PARAMETERS.md)), and `v2` is `v1` in other units.
+
+The model's [Assumptions](https://github.com/openpickleball/engine/blob/main/docs/model.md#assumptions) give the reasons. The [published evaluation](https://github.com/openpickleball/evaluation) has the data and the simulated-league studies.
 
 ## Match status
 

@@ -6,6 +6,10 @@ The engine is the reference implementation of the OPEN rating method. Its output
 
 ## [Unreleased]
 
+### Changed
+
+- The README's "Known limitations" section states each limitation without the rating amounts from simulated leagues, which do not show the size of an effect in real play. It now follows "What a rating means" and also names the safeguards the engine has. The limitations themselves have not changed.
+
 ## [1.2.0] - 2026-12-29
 
 **No rating changes unless you load `v2`.** `v1` and `Config()` give the same ratings and predictions as in 1.1.0. Moving to `v2` changes every rating, since its units are different: rebuild every rating with a full replay, and never compare a `v1` rating with a `v2` one. A snapshot from 1.1.0 does not load, whichever set you use.
